@@ -5,22 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CustomRPC — Discord Rich Presence for Android</title>
-  <meta name="description" content="A lightweight Android app for setting and maintaining custom Discord Rich Presence in the background, with per-app overrides and live heartbeat status.">
+  <meta name="description" content="Custom Discord Rich Presence for Android with live ping, RGB Discord-inspired UI, per-app overrides, and background persistence.">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <style>
+    @property --rgb-angle {
+      syntax: "<angle>";
+      initial-value: 0deg;
+      inherits: false;
+    }
+
     :root {
-      --bg: #0f1115;
-      --panel: #171a21;
-      --panel-2: #1e222b;
-      --line: #262a35;
-      --text: #eceef2;
-      --muted: #959ba8;
-      --accent: #5865f2;
-      --accent-hover: #4752c4;
+      --bg: #090a0f;
+      --bg-2: #11131c;
+      --card: #161925;
+      --line: #252a3d;
+      --text: #f3f5fa;
+      --muted: #98a2bd;
+      --subtle: #6b748f;
+      --blurple: #5865f2;
+      --fuchsia: #eb459e;
+      --cyan: #00e5ff;
       --green: #23a55a;
+      --neon-green: #00ff9d;
+      --yellow: #fbbf24;
     }
 
     *, *::before, *::after {
@@ -29,12 +40,25 @@
       padding: 0;
     }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
       font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .hud-font {
+      font-family: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace;
     }
 
     a {
@@ -44,25 +68,100 @@
 
     a:focus-visible,
     button:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--cyan);
       outline-offset: 2px;
     }
 
     .wrap {
-      width: min(980px, 100% - 2.25rem);
+      width: min(1080px, 100% - 2rem);
       margin-inline: auto;
     }
 
-    /* Header */
+    .icon-sm { width: 16px; height: 16px; stroke-width: 2; flex-shrink: 0; }
+    .icon-md { width: 19px; height: 19px; stroke-width: 2; flex-shrink: 0; }
+
+    /* Animated cyber backdrop */
+    .cyber-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .cyber-grid {
+      position: absolute;
+      inset: -40px;
+      background-image:
+        linear-gradient(rgba(88, 101, 242, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 101, 242, 0.08) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 15%, #000 10%, transparent 75%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 15%, #000 10%, transparent 75%);
+      animation: gridDrift 22s linear infinite;
+    }
+
+    @keyframes gridDrift {
+      from { transform: translateY(0); }
+      to { transform: translateY(44px); }
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.34;
+      animation: orbFloat 12s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 440px;
+      height: 440px;
+      background: var(--blurple);
+      top: -120px;
+      left: -100px;
+    }
+
+    .orb-2 {
+      width: 380px;
+      height: 380px;
+      background: var(--fuchsia);
+      top: 80px;
+      right: -120px;
+      animation-delay: -4s;
+    }
+
+    .orb-3 {
+      width: 300px;
+      height: 300px;
+      background: var(--cyan);
+      bottom: -80px;
+      left: 35%;
+      opacity: 0.16;
+      animation-delay: -8s;
+    }
+
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(28px, 22px) scale(1.08); }
+    }
+
+    /* Navbar */
     header {
-      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 10, 15, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(88, 101, 242, 0.22);
     }
 
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-block: 1.1rem;
+      padding-block: 0.85rem;
       gap: 1rem;
     }
 
@@ -70,399 +169,905 @@
       display: inline-flex;
       align-items: center;
       gap: 0.65rem;
+      font-family: "Chakra Petch", sans-serif;
       font-weight: 700;
-      font-size: 0.98rem;
-      letter-spacing: -0.01em;
+      font-size: 1.12rem;
+      letter-spacing: 0.02em;
     }
 
     .brand img {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      box-shadow: 0 0 16px rgba(88, 101, 242, 0.45);
+    }
+
+    .ver-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.16rem 0.5rem;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
     }
 
     .topnav {
       display: flex;
       align-items: center;
-      gap: 1.4rem;
+      gap: 1.25rem;
       font-size: 0.88rem;
       color: var(--muted);
     }
 
-    .topnav a:hover {
-      color: var(--text);
+    .topnav a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 600;
+      transition: color 0.15s ease;
     }
+
+    .topnav a:hover { color: #fff; }
 
     .lang-switch {
       display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding-left: 0.9rem;
-      border-left: 1px solid var(--line);
+      gap: 2px;
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 3px;
     }
 
     .lang-btn {
-      background: none;
+      background: transparent;
       border: 0;
-      color: var(--muted);
+      color: var(--subtle);
       font: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
+      font-size: 0.75rem;
+      font-weight: 700;
       cursor: pointer;
-      padding: 0.2rem 0.35rem;
-      border-radius: 5px;
+      padding: 0.24rem 0.55rem;
+      border-radius: 6px;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .lang-btn:hover {
-      color: var(--text);
-    }
-
+    .lang-btn:hover { color: #fff; }
     .lang-btn[aria-pressed="true"] {
-      color: var(--text);
-      background: var(--panel-2);
+      background: var(--blurple);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(88, 101, 242, 0.5);
     }
 
     /* Hero */
     .hero {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
       gap: 3rem;
       align-items: center;
-      padding-block: clamp(3rem, 7vw, 5rem) clamp(2.5rem, 6vw, 4.2rem);
-      border-bottom: 1px solid var(--line);
+      padding-block: clamp(3rem, 7vw, 4.8rem) clamp(2.6rem, 5vw, 4rem);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--neon-green);
+      background: rgba(0, 255, 157, 0.08);
+      border: 1px solid rgba(0, 255, 157, 0.3);
+      padding: 0.34rem 0.85rem;
+      border-radius: 999px;
+      margin-bottom: 1.25rem;
+    }
+
+    .radar-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--neon-green);
+      box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.7);
+      animation: radarPulse 1.8s infinite;
+    }
+
+    @keyframes radarPulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.75); }
+      70% { box-shadow: 0 0 0 9px rgba(0, 255, 157, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0); }
     }
 
     .hero h1 {
-      font-size: clamp(2rem, 4.2vw, 2.95rem);
+      font-size: clamp(2.35rem, 5vw, 3.6rem);
       font-weight: 700;
-      line-height: 1.14;
-      letter-spacing: -0.03em;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
       margin-bottom: 1.1rem;
+    }
+
+    .neon-accent {
+      background: linear-gradient(90deg, #7c88ff 0%, #eb459e 55%, #00e5ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
 
     .hero-lead {
       color: var(--muted);
       font-size: 1.02rem;
-      max-width: 48ch;
-      margin-bottom: 1.75rem;
+      max-width: 46ch;
+      margin-bottom: 1.9rem;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.85rem 1.25rem;
-      margin-bottom: 1.35rem;
+      gap: 0.85rem;
+      margin-bottom: 1.6rem;
     }
 
-    .btn-download {
+    /* Chamfered gamer CTA with light sweep */
+    .btn-gamer {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      background: linear-gradient(135deg, var(--blurple), #7c3aed 65%, var(--fuchsia));
+      color: #fff;
+      font-family: "Chakra Petch", sans-serif;
+      font-weight: 700;
+      font-size: 0.98rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0.88rem 1.55rem;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      box-shadow: 0 12px 32px rgba(88, 101, 242, 0.4);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-gamer::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.55s ease;
+    }
+
+    .btn-gamer:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    .btn-gamer:hover::after {
+      left: 140%;
+    }
+
+    .btn-hud {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      font-size: 0.94rem;
-      padding: 0.78rem 1.3rem;
-      border-radius: 10px;
-      transition: background-color 0.15s ease;
-    }
-
-    .btn-download:hover {
-      background: var(--accent-hover);
-    }
-
-    .link-plain {
+      background: rgba(22, 25, 37, 0.9);
       color: var(--text);
+      font-family: "Chakra Petch", sans-serif;
+      font-weight: 700;
       font-size: 0.92rem;
-      font-weight: 500;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 2px;
-      transition: border-color 0.15s ease;
-    }
-
-    .link-plain:hover {
-      border-color: var(--text);
-    }
-
-    .meta-note {
-      color: var(--muted);
-      font-size: 0.82rem;
-    }
-
-    /* Interactive Discord Presence Demo */
-    .demo-shell {
-      background: var(--panel);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0.86rem 1.3rem;
       border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 1.15rem;
+      border-radius: 10px;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .demo-header {
+    .btn-hud:hover {
+      border-color: var(--cyan);
+      background: #1b2030;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.18);
+    }
+
+    .hud-stats {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+      gap: 0.65rem 1.4rem;
+      color: var(--subtle);
       font-size: 0.8rem;
-      color: var(--muted);
+      font-weight: 600;
     }
 
-    .live-indicator {
+    .hud-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Rotating RGB Nitro Discord Profile Card */
+    .profile-tilt-wrap {
+      perspective: 1100px;
+    }
+
+    .rgb-frame {
+      position: relative;
+      border-radius: 20px;
+      padding: 2px;
+      background: conic-gradient(
+        from var(--rgb-angle),
+        #5865f2,
+        #eb459e,
+        #00e5ff,
+        #00ff9d,
+        #5865f2
+      );
+      animation: spinRgb 5.5s linear infinite;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 0 40px rgba(88, 101, 242, 0.22);
+      transition: transform 0.2s ease-out;
+      transform-style: preserve-3d;
+    }
+
+    @keyframes spinRgb {
+      to { --rgb-angle: 360deg; }
+    }
+
+    .discord-profile {
+      background: #111214;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .profile-banner {
+      height: 82px;
+      position: relative;
+      background: linear-gradient(120deg, #5865f2, #9333ea, #eb459e, #00a8fc);
+      background-size: 240% 240%;
+      animation: bannerShift 9s ease infinite;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 0.7rem 0.85rem;
+    }
+
+    @keyframes bannerShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    .nitro-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: rgba(17, 18, 20, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f9a8d4;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    .gateway-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(17, 18, 20, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0, 255, 157, 0.35);
+      color: var(--neon-green);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+    }
+
+    /* Animated equalizer bars */
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+
+    .eq span {
+      width: 2px;
+      background: var(--neon-green);
+      border-radius: 2px;
+      animation: eqBounce 0.9s ease-in-out infinite;
+    }
+
+    .eq span:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .eq span:nth-child(2) { height: 10px; animation-delay: 0.18s; }
+    .eq span:nth-child(3) { height: 7px; animation-delay: 0.35s; }
+
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.45); }
+      50% { transform: scaleY(1.15); }
+    }
+
+    .profile-body {
+      padding: 0 1.05rem 1.05rem;
+      background: #18191c;
+    }
+
+    .profile-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-top: -36px;
+      margin-bottom: 0.7rem;
+    }
+
+    .avatar-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #18191c;
+      padding: 5px;
+    }
+
+    .avatar-wrap img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .avatar-status {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--green);
+      border: 4px solid #18191c;
+      animation: statusGlow 2.2s ease-in-out infinite;
+    }
+
+    @keyframes statusGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(35, 165, 90, 0.55); }
+      50% { box-shadow: 0 0 0 5px rgba(35, 165, 90, 0); }
+    }
+
+    .profile-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #111214;
+      border: 1px solid #2b2d31;
+      padding: 0.28rem 0.52rem;
+      border-radius: 8px;
+    }
+
+    .profile-user {
+      margin-bottom: 0.85rem;
+    }
+
+    .profile-name {
+      font-family: "Chakra Petch", sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.2;
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      color: var(--text);
-      font-weight: 500;
     }
 
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
+    .online-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.65rem;
+      color: var(--neon-green);
+      background: rgba(0, 255, 157, 0.12);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
     }
 
-    .discord-card {
+    .profile-handle {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .rpc-box {
       background: #111214;
-      border: 1px solid #22242a;
-      border-radius: 10px;
-      padding: 0.95rem;
+      border: 1px solid #2b2d31;
+      border-radius: 12px;
+      padding: 0.92rem;
+      transition: transform 0.18s ease, border-color 0.2s ease;
     }
 
-    .discord-kind {
+    .rpc-box.flash {
+      border-color: var(--cyan);
+      transform: scale(0.99);
+    }
+
+    .rpc-kind {
+      font-family: "Chakra Petch", sans-serif;
       font-size: 0.74rem;
-      font-weight: 600;
-      color: #b5bac1;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       margin-bottom: 0.65rem;
     }
 
-    .discord-row {
+    .rpc-row {
       display: flex;
       align-items: center;
-      gap: 0.85rem;
+      gap: 0.88rem;
     }
 
-    .discord-art {
+    .rpc-art-wrap {
       position: relative;
-      width: 60px;
-      height: 60px;
+      width: 64px;
+      height: 64px;
       flex-shrink: 0;
-      border-radius: 10px;
+    }
+
+    .rpc-art {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #2b2d31;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: #fff;
-      background: #2b2d31;
-      overflow: hidden;
     }
 
-    .discord-art img {
+    .rpc-art img.brand-art {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .rpc-art img.full-art {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      display: block;
     }
 
-    .discord-text {
-      min-width: 0;
+    .rpc-small-badge {
+      position: absolute;
+      right: -4px;
+      bottom: -4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #111214;
+      padding: 3px;
     }
 
-    .discord-name {
-      font-size: 0.94rem;
-      font-weight: 600;
-      color: #f2f3f5;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .discord-line {
-      font-size: 0.84rem;
-      color: #b5bac1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .discord-time {
-      font-size: 0.8rem;
-      color: #8e9297;
-      margin-top: 0.1rem;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .preset-bar {
+    .rpc-small-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-top: 0.9rem;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--line);
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .rpc-info { min-width: 0; }
+
+    .rpc-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rpc-line {
+      font-size: 0.83rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rpc-time {
+      font-size: 0.77rem;
+      color: var(--neon-green);
+      margin-top: 0.14rem;
+    }
+
+    .rpc-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+    }
+
+    .rpc-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      background: #35373c;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.48rem 0.6rem;
+      border-radius: 7px;
+      border: 1px solid #454850;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .rpc-btn:hover {
+      background: var(--blurple);
+      border-color: var(--blurple);
+    }
+
+    .preset-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.42rem;
+      margin-top: 0.85rem;
     }
 
     .preset-btn {
-      background: transparent;
-      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      background: #22242c;
+      border: 1px solid #303442;
       color: var(--muted);
       font: inherit;
-      font-size: 0.78rem;
-      font-weight: 500;
-      padding: 0.34rem 0.7rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.44rem 0.35rem;
       border-radius: 8px;
       cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+      transition: all 0.15s ease;
     }
 
     .preset-btn:hover {
-      color: var(--text);
-      border-color: #3d4354;
+      color: #fff;
+      border-color: #4f5670;
     }
 
     .preset-btn[aria-pressed="true"] {
-      background: var(--panel-2);
-      border-color: var(--accent);
+      background: rgba(88, 101, 242, 0.24);
+      border-color: var(--blurple);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(88, 101, 242, 0.35);
+    }
+
+    .mini-ico {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-ico img {
+      width: 14px;
+      height: 14px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .brand-chip-ico {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Infinite Game & App Marquee */
+    .marquee-wrap {
+      border-block: 1px solid var(--line);
+      background: rgba(17, 19, 28, 0.85);
+      padding-block: 0.9rem;
+      overflow: hidden;
+      mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    }
+
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      will-change: transform;
+      animation: marqueeScroll 24s linear infinite;
+    }
+
+    .marquee-group {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      padding-right: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .marquee-track:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes marqueeScroll {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    .app-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.42rem 0.9rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-weight: 600;
       color: var(--text);
+      white-space: nowrap;
     }
 
     /* Sections */
-    .block {
-      padding-block: 3rem;
+    .section {
+      padding-block: 3.8rem;
       border-bottom: 1px solid var(--line);
     }
 
-    .block-head {
-      margin-bottom: 1.8rem;
+    .section-head {
+      margin-bottom: 2.1rem;
     }
 
-    .block h2 {
-      font-size: 1.35rem;
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
       font-weight: 700;
-      letter-spacing: -0.02em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+
+    .section h2 {
+      font-size: clamp(1.6rem, 3.2vw, 2.15rem);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
       margin-bottom: 0.35rem;
     }
 
-    .block-sub {
+    .section-sub {
       color: var(--muted);
-      font-size: 0.94rem;
+      font-size: 0.95rem;
       max-width: 58ch;
     }
 
-    /* Editorial 2-col feature list */
-    .feature-list {
+    /* HUD Feature Cards */
+    .feat-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1.75rem 2.75rem;
-    }
-
-    .feature-item h3 {
-      font-size: 0.98rem;
-      font-weight: 600;
-      margin-bottom: 0.3rem;
-    }
-
-    .feature-item p {
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    /* Steps */
-    .setup-list {
-      list-style: none;
-      display: grid;
       gap: 1.1rem;
-      max-width: 66ch;
     }
 
-    .setup-list li {
+    .feat-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(24, 28, 42, 0.92), rgba(17, 19, 28, 0.96));
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.45rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1.05rem;
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .feat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--card-glow, var(--blurple)), transparent);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .feat-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(88, 101, 242, 0.55);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .feat-card:hover::before {
+      opacity: 1;
+    }
+
+    .feat-ico {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .c-green { --card-glow: #00ff9d; }
+    .c-green .feat-ico { background: rgba(0, 255, 157, 0.12); color: var(--neon-green); }
+
+    .c-blurple { --card-glow: #5865f2; }
+    .c-blurple .feat-ico { background: rgba(88, 101, 242, 0.18); color: #949cf7; }
+
+    .c-fuchsia { --card-glow: #eb459e; }
+    .c-fuchsia .feat-ico { background: rgba(235, 69, 158, 0.16); color: #f472b6; }
+
+    .c-cyan { --card-glow: #00e5ff; }
+    .c-cyan .feat-ico { background: rgba(0, 229, 255, 0.14); color: var(--cyan); }
+
+    .feat-card h3 {
+      font-size: 1.06rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .feat-card p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* 3-Stage Quest Setup */
+    .stages {
       display: grid;
-      grid-template-columns: 1.75rem 1fr;
-      gap: 0.75rem;
-      align-items: baseline;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.1rem;
     }
 
-    .step-idx {
+    .stage-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.35rem;
+      position: relative;
+    }
+
+    .stage-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      padding: 0.22rem 0.6rem;
+      border-radius: 6px;
+      margin-bottom: 0.9rem;
+    }
+
+    .stage-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .stage-card p {
       color: var(--muted);
-      font-size: 0.88rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
+      font-size: 0.89rem;
     }
 
-    .setup-list strong {
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .setup-list span {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    /* Disclaimer */
     .note-box {
-      margin-top: 2.2rem;
-      padding: 0.95rem 1.15rem;
-      border-left: 2px solid var(--line);
+      margin-top: 1.75rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+      padding: 1rem 1.25rem;
+      background: rgba(22, 25, 37, 0.85);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--blurple);
+      border-radius: 10px;
       color: var(--muted);
       font-size: 0.86rem;
-      max-width: 66ch;
     }
 
-    .note-box strong {
-      color: var(--text);
-      font-weight: 600;
-    }
+    .note-box strong { color: var(--text); }
 
     /* Footer */
     footer {
-      padding-block: 2rem 2.8rem;
+      padding-block: 2.1rem 2.8rem;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
-      font-size: 0.85rem;
-      color: var(--muted);
+      font-size: 0.86rem;
+      color: var(--subtle);
     }
 
     .foot-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 1.25rem;
+      gap: 1.3rem;
     }
 
-    .foot-links a:hover {
-      color: var(--text);
+    .foot-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      transition: color 0.15s ease;
     }
 
-    @media (max-width: 780px) {
+    .foot-links a:hover { color: #fff; }
+
+    @media (max-width: 880px) {
       .hero {
         grid-template-columns: 1fr;
-        gap: 2rem;
+        gap: 2.2rem;
       }
 
-      .feature-list {
+      .feat-grid, .stages {
         grid-template-columns: 1fr;
-        gap: 1.35rem;
       }
 
-      .topnav .hide-sm {
-        display: none;
+      .preset-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+
+      .topnav .hide-sm { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cyber-grid, .orb, .radar-dot, .rgb-frame, .profile-banner, .eq span, .avatar-status, .marquee-track {
+        animation: none !important;
+      }
+      html { scroll-behavior: auto; }
+      .btn-gamer:hover, .feat-card:hover { transform: none; }
     }
   </style>
 </head>
 <body>
+  <div class="cyber-bg" aria-hidden="true">
+    <div class="cyber-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
   <header>
     <div class="wrap topbar">
       <a class="brand" href="#">
         <img src="icon.png" alt="CustomRPC">
-        <span>CustomRPC</span>
+        <span>CUSTOMRPC</span>
+        <span class="ver-badge">v3.0.0</span>
       </a>
       <nav class="topnav" aria-label="Primary">
         <a class="hide-sm" href="#features" data-i18n="nav_features">Fitur</a>
-        <a class="hide-sm" href="#setup" data-i18n="nav_setup">Cara pakai</a>
-        <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">GitHub</a>
+        <a class="hide-sm" href="#setup" data-i18n="nav_setup">Setup</a>
+        <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">
+          <i data-lucide="github" class="icon-sm" aria-hidden="true"></i>
+          <span>GitHub</span>
+        </a>
         <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" class="lang-btn" data-lang="id" aria-pressed="true">ID</button>
           <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
@@ -471,113 +1076,244 @@
     </div>
   </header>
 
+  <section class="wrap hero">
+    <div>
+      <div class="live-pill">
+        <span class="radar-dot" aria-hidden="true"></span>
+        <span data-i18n="hero_pill">Discord RPC Engine • Android</span>
+      </div>
+      <h1>
+        <span data-i18n="hero_h1_a">Level up status</span><br>
+        <span class="neon-accent" data-i18n="hero_h1_b">Discord di HP kamu.</span>
+      </h1>
+      <p class="hero-lead" data-i18n="hero_lead">
+        Tampilkan Playing, Listening, atau Watching langsung dari Android tanpa PC. Dilengkapi ping gateway real-time, animasi aktif, dan App Override otomatis saat push rank.
+      </p>
+      <div class="actions">
+        <a class="btn-gamer" href="https://github.com/khoirulaksara/CustomRPC/releases/latest" target="_blank" rel="noopener">
+          <i data-lucide="download" class="icon-md" aria-hidden="true"></i>
+          <span data-i18n="btn_download">Unduh APK v3.0.0</span>
+        </a>
+        <a class="btn-hud" href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
+          <i data-lucide="file-text" class="icon-sm" aria-hidden="true"></i>
+          <span>Changelog</span>
+        </a>
+      </div>
+      <div class="hud-stats mono">
+        <span class="hud-stat">
+          <img src="https://cdn.simpleicons.org/android/3DDC84" alt="" class="brand-chip-ico">
+          <span>ANDROID 7.0+</span>
+        </span>
+        <span class="hud-stat">
+          <img src="https://cdn.simpleicons.org/discord/5865F2" alt="" class="brand-chip-ico">
+          <span>GATEWAY V10</span>
+        </span>
+        <span class="hud-stat">
+          <img src="https://cdn.simpleicons.org/github/FFFFFF" alt="" class="brand-chip-ico">
+          <span>OPEN SOURCE</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- Interactive 3D RGB Discord Profile Card -->
+    <aside class="profile-tilt-wrap" aria-label="Interactive Discord profile preview">
+      <div class="rgb-frame" id="tilt-card">
+        <div class="discord-profile">
+          <div class="profile-banner">
+            <span class="nitro-tag">
+              <i data-lucide="zap" class="icon-sm" style="width: 12px; height: 12px;" aria-hidden="true"></i>
+              <span>RPC LIVE</span>
+            </span>
+            <span class="gateway-pill mono">
+              <span class="eq" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span id="demo-ping">38 ms</span>
+            </span>
+          </div>
+          <div class="profile-body">
+            <div class="profile-top">
+              <div class="avatar-wrap">
+                <img src="icon.png" alt="User avatar">
+                <span class="avatar-status" aria-hidden="true"></span>
+              </div>
+              <div class="profile-badges" aria-hidden="true">
+                <i data-lucide="gamepad-2" class="icon-sm" style="color: #949cf7;"></i>
+                <i data-lucide="sparkles" class="icon-sm" style="color: #f472b6;"></i>
+                <i data-lucide="flame" class="icon-sm" style="color: #fbbf24;"></i>
+              </div>
+            </div>
+
+            <div class="profile-user">
+              <div class="profile-name">
+                <span>Aksara</span>
+                <span class="online-tag">ONLINE</span>
+              </div>
+              <div class="profile-handle">@khoirulaksara</div>
+            </div>
+
+            <div class="rpc-box" id="rpc-box">
+              <div class="rpc-kind" id="demo-kind">PLAYING A GAME</div>
+              <div class="rpc-row">
+                <div class="rpc-art-wrap">
+                  <div class="rpc-art" id="demo-art"></div>
+                  <div class="rpc-small-badge" aria-hidden="true">
+                    <div class="rpc-small-inner" id="demo-badge-inner"></div>
+                  </div>
+                </div>
+                <div class="rpc-info">
+                  <div class="rpc-title" id="demo-name">Mobile Legends</div>
+                  <div class="rpc-line" id="demo-details">Ranked Match — Mythic Glory</div>
+                  <div class="rpc-line" id="demo-state">In a party (5 of 5)</div>
+                  <div class="rpc-time mono" id="demo-time">00:00 elapsed</div>
+                </div>
+              </div>
+              <div class="rpc-buttons">
+                <a class="rpc-btn" href="https://github.com/khoirulaksara/CustomRPC/releases/latest" target="_blank" rel="noopener">
+                  <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+                  <span data-i18n="rpc_btn_get">Unduh APK</span>
+                </a>
+                <a class="rpc-btn" href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">
+                  <i data-lucide="github" class="icon-sm" aria-hidden="true"></i>
+                  <span>GitHub</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="preset-strip" role="group" aria-label="Switch live preview">
+              <button type="button" class="preset-btn" data-preset="game" aria-pressed="true">
+                <span class="mini-ico"><img src="https://cdn.simpleicons.org/pubg/F2A900" alt=""></span>
+                <span>PUBG</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="watch" aria-pressed="false">
+                <span class="mini-ico"><img src="https://cdn.simpleicons.org/youtube/FF0000" alt=""></span>
+                <span>YouTube</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="spotify" aria-pressed="false">
+                <span class="mini-ico"><img src="https://cdn.simpleicons.org/spotify/1DB954" alt=""></span>
+                <span>Spotify</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="music" aria-pressed="false">
+                <span class="mini-ico"><img src="icon.png" alt="" style="width:16px;height:16px;border-radius:4px;"></span>
+                <span>Custom</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Infinite Supported Games & Apps Strip -->
+  <div class="marquee-wrap" aria-label="Supported apps for App Overrides">
+    <div class="marquee-track">
+      <div class="marquee-group" id="marquee-g1">
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/pubg/F2A900" alt="" class="brand-chip-ico"> PUBG Mobile</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/valorant/FA4454" alt="" class="brand-chip-ico"> Valorant</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/roblox/FFFFFF" alt="" class="brand-chip-ico"> Roblox</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/steam/FFFFFF" alt="" class="brand-chip-ico"> Steam</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/youtube/FF0000" alt="" class="brand-chip-ico"> YouTube</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/spotify/1DB954" alt="" class="brand-chip-ico"> Spotify</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/twitch/9146FF" alt="" class="brand-chip-ico"> Twitch</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/netflix/E50914" alt="" class="brand-chip-ico"> Netflix</span>
+        <span class="app-chip"><img src="https://cdn.simpleicons.org/discord/5865F2" alt="" class="brand-chip-ico"> Discord RPC</span>
+      </div>
+      <div class="marquee-group" id="marquee-g2" aria-hidden="true"></div>
+    </div>
+  </div>
+
   <main class="wrap">
-    <section class="hero">
-      <div>
-        <h1 data-i18n="hero_title">Rich Presence Discord kustom, langsung dari Android.</h1>
-        <p class="hero-lead" data-i18n="hero_lead">
-          Tampilkan status aktivitas Discord sesuai keinginanmu tanpa perlu menyalakan PC. Berjalan ringan di latar belakang dengan indikator ping langsung dan override otomatis per aplikasi.
-        </p>
-        <div class="actions">
-          <a class="btn-download" href="https://github.com/khoirulaksara/CustomRPC/releases/latest" target="_blank" rel="noopener" data-i18n="btn_download">
-            Unduh APK v3.0.0
-          </a>
-          <a class="link-plain" href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="link_changelog">
-            Lihat changelog
-          </a>
+    <section id="features" class="section">
+      <div class="section-head">
+        <div class="section-kicker">
+          <i data-lucide="cpu" class="icon-sm" aria-hidden="true"></i>
+          <span>LOADOUT // FEATURES</span>
         </div>
-        <p class="meta-note" data-i18n="meta_note">Android 7.0 ke atas. Gratis dan open source (MIT). Tersedia dalam bahasa Indonesia &amp; Inggris.</p>
+        <h2 data-i18n="features_title">Dibuat buat gamer &amp; pengguna aktif Discord</h2>
+        <p class="section-sub" data-i18n="features_sub">Stabil di background, ringan di RAM, dan tampil keren di profil Discord kamu.</p>
       </div>
 
-      <aside class="demo-shell" aria-label="Interactive presence preview">
-        <div class="demo-header">
-          <span class="live-indicator">
-            <span class="dot" aria-hidden="true"></span>
-            <span data-i18n="demo_connected">Terhubung</span>
+      <div class="feat-grid">
+        <article class="feat-card c-green">
+          <div class="feat-ico" aria-hidden="true">
+            <i data-lucide="activity" class="icon-md"></i>
+          </div>
+          <div>
+            <h3 data-i18n="f1_t">Live Ping &amp; Heartbeat HUD</h3>
+            <p data-i18n="f1_d">Pantau latensi gateway Discord (ms) dan detak heartbeat secara real-time, plus auto-reconnect saat pindah Wi-Fi atau data seluler.</p>
+          </div>
+        </article>
+        <article class="feat-card c-blurple">
+          <div class="feat-ico" aria-hidden="true">
+            <i data-lucide="gamepad-2" class="icon-md"></i>
+          </div>
+          <div>
+            <h3 data-i18n="f2_t">App Overrides Otomatis</h3>
+            <p data-i18n="f2_d">Buka game atau aplikasi favorit — status Discord langsung berubah otomatis, dan balik ke custom status begitu kamu keluar.</p>
+          </div>
+        </article>
+        <article class="feat-card c-fuchsia">
+          <div class="feat-ico" aria-hidden="true">
+            <i data-lucide="image" class="icon-md"></i>
+          </div>
+          <div>
+            <h3 data-i18n="f3_t">App ID Checker &amp; Asset Picker</h3>
+            <p data-i18n="f3_d">Cek validitas Application ID langsung ke endpoint publik Discord tanpa kirim token, dan pilih gambar aset lewat pratinjau thumbnail.</p>
+          </div>
+        </article>
+        <article class="feat-card c-cyan">
+          <div class="feat-ico" aria-hidden="true">
+            <i data-lucide="languages" class="icon-md"></i>
+          </div>
+          <div>
+            <h3 data-i18n="f4_t">Kustomisasi Total &amp; Dual Bahasa</h3>
+            <p data-i18n="f4_d">Bebas atur tipe aktivitas, detail, party, timestamp, hingga 2 tombol URL. Tersedia bahasa Indonesia &amp; Inggris di Pengaturan.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="setup" class="section">
+      <div class="section-head">
+        <div class="section-kicker">
+          <i data-lucide="terminal" class="icon-sm" aria-hidden="true"></i>
+          <span>QUICK DEPLOY // 3 STEPS</span>
+        </div>
+        <h2 data-i18n="setup_title">Aktif dalam kurang dari 1 menit</h2>
+        <p class="section-sub" data-i18n="setup_sub">Onboarding 2 langkah di dalam aplikasi memandu dari awal sampai status tampil live.</p>
+      </div>
+
+      <div class="stages">
+        <div class="stage-card">
+          <span class="stage-num">
+            <i data-lucide="download" class="icon-sm" aria-hidden="true"></i>
+            <span>STAGE 01</span>
           </span>
-          <span id="demo-ping">42 ms</span>
+          <h3 data-i18n="s1_t">Pasang APK v3.0.0</h3>
+          <p data-i18n="s1_d">Unduh Debug APK terbaru dari GitHub Releases lalu pasang langsung di HP Android kamu (Android 7.0+).</p>
         </div>
-
-        <div class="discord-card">
-          <div class="discord-kind" id="demo-kind">Mendengarkan</div>
-          <div class="discord-row">
-            <div class="discord-art" id="demo-art">
-              <img src="icon.png" alt="">
-            </div>
-            <div class="discord-text">
-              <div class="discord-name" id="demo-name">ArchRadio</div>
-              <div class="discord-line" id="demo-details">Lo-Fi Late Night Session</div>
-              <div class="discord-line" id="demo-state">Streaming on Android</div>
-              <div class="discord-time" id="demo-time">00:00 berlalu</div>
-            </div>
-          </div>
+        <div class="stage-card">
+          <span class="stage-num">
+            <i data-lucide="key-round" class="icon-sm" aria-hidden="true"></i>
+            <span>STAGE 02</span>
+          </span>
+          <h3 data-i18n="s2_t">Login &amp; Cek App ID</h3>
+          <p data-i18n="s2_d">Ambil token via Discord atau tempel manual, lalu masukkan Application ID dari Discord Developer Portal dan klik Cek ID.</p>
         </div>
-
-        <div class="preset-bar" role="group" aria-label="Preview presets">
-          <button type="button" class="preset-btn" data-preset="music" aria-pressed="true">ArchRadio</button>
-          <button type="button" class="preset-btn" data-preset="game" aria-pressed="false">Mobile Legends</button>
-          <button type="button" class="preset-btn" data-preset="watch" aria-pressed="false">YouTube</button>
-        </div>
-      </aside>
-    </section>
-
-    <section id="features" class="block">
-      <div class="block-head">
-        <h2 data-i18n="features_title">Yang ada di CustomRPC</h2>
-        <p class="block-sub" data-i18n="features_sub">Fokus pada kestabilan koneksi latar belakang dan kemudahan pengaturan.</p>
-      </div>
-      <div class="feature-list">
-        <div class="feature-item">
-          <h3 data-i18n="f1_t">Status koneksi &amp; heartbeat langsung</h3>
-          <p data-i18n="f1_d">Menampilkan latensi gateway Discord (ms) dan waktu heartbeat terakhir secara langsung, serta otomatis menyambung ulang jika jaringan HP sempat putus.</p>
-        </div>
-        <div class="feature-item">
-          <h3 data-i18n="f2_t">Override otomatis per aplikasi</h3>
-          <p data-i18n="f2_d">Atur status berbeda untuk tiap aplikasi Android. Begitu aplikasi dibuka, status Discord berubah otomatis, lalu kembali ke status utama saat ditutup.</p>
-        </div>
-        <div class="feature-item">
-          <h3 data-i18n="f3_t">Verifikasi Application ID &amp; pemilih aset</h3>
-          <p data-i18n="f3_d">Cek validitas Application ID langsung ke endpoint publik Discord tanpa mengirim token akun, lalu pilih gambar aset aplikasi lewat pratinjau thumbnail.</p>
-        </div>
-        <div class="feature-item">
-          <h3 data-i18n="f4_t">Kustomisasi lengkap &amp; dual bahasa</h3>
-          <p data-i18n="f4_d">Mendukung jenis aktivitas, detail, status, party, timestamp, hingga 2 tombol tautan. Bahasa mengikuti sistem atau bisa diganti langsung di Pengaturan.</p>
+        <div class="stage-card">
+          <span class="stage-num">
+            <i data-lucide="rocket" class="icon-sm" aria-hidden="true"></i>
+            <span>STAGE 03</span>
+          </span>
+          <h3 data-i18n="s3_t">Hubungkan &amp; Push Rank</h3>
+          <p data-i18n="s3_d">Sesuaikan teks, gambar, tombol, atau App Overrides, lalu ketuk Hubungkan. Status langsung tampil di profil Discord.</p>
         </div>
       </div>
-    </section>
-
-    <section id="setup" class="block">
-      <div class="block-head">
-        <h2 data-i18n="setup_title">Cara mulai</h2>
-        <p class="block-sub" data-i18n="setup_sub">Aplikasi memandu pengguna baru dalam dua langkah awal sebelum masuk ke beranda.</p>
-      </div>
-      <ol class="setup-list">
-        <li>
-          <span class="step-idx">1.</span>
-          <div>
-            <strong data-i18n="s1_t">Pasang APK terbaru.</strong>
-            <span data-i18n="s1_d"> Unduh file Debug APK dari halaman Releases GitHub dan pasang langsung di perangkat Android kamu.</span>
-          </div>
-        </li>
-        <li>
-          <span class="step-idx">2.</span>
-          <div>
-            <strong data-i18n="s2_t">Masuk dengan akun Discord.</strong>
-            <span data-i18n="s2_d"> Gunakan tombol Ambil token dari Discord untuk mengisi kolom token otomatis, atau tempel token secara manual lalu ketuk Masuk.</span>
-          </div>
-        </li>
-        <li>
-          <span class="step-idx">3.</span>
-          <div>
-            <strong data-i18n="s3_t">Masukkan Application ID dan hubungkan.</strong>
-            <span data-i18n="s3_d"> Buat aplikasi gratis di Discord Developer Portal, salin Application ID, verifikasi lewat tombol Cek ID, lalu ketuk Hubungkan.</span>
-          </div>
-        </li>
-      </ol>
 
       <div class="note-box">
-        <strong data-i18n="note_title">Catatan:</strong>
-        <span data-i18n="note_body"> CustomRPC menggunakan token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token disimpan secara lokal di perangkat dengan cloud backup dinonaktifkan, dan tidak pernah dikirim ke server pihak ketiga.</span>
+        <i data-lucide="lock" class="icon-md" style="color: var(--cyan); margin-top: 2px;" aria-hidden="true"></i>
+        <div>
+          <strong data-i18n="note_title">Keamanan akun:</strong>
+          <span data-i18n="note_body"> CustomRPC memakai token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token hanya disimpan lokal dengan cloud backup dimatikan dan tidak pernah dikirim ke server pihak ketiga.</span>
+        </div>
       </div>
     </section>
   </main>
@@ -585,10 +1321,22 @@
   <footer class="wrap">
     <span data-i18n="footer_by">Dibuat oleh Khoirul Aksara</span>
     <div class="foot-links">
-      <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/khoirulaksara/CustomRPC/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-      <a href="https://paypal.me/gonzsky" target="_blank" rel="noopener" data-i18n="footer_support">Traktir kopi</a>
+      <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">
+        <i data-lucide="github" class="icon-sm" aria-hidden="true"></i>
+        <span>GitHub</span>
+      </a>
+      <a href="https://github.com/khoirulaksara/CustomRPC/releases" target="_blank" rel="noopener">
+        <i data-lucide="tag" class="icon-sm" aria-hidden="true"></i>
+        <span>Releases</span>
+      </a>
+      <a href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
+        <i data-lucide="file-text" class="icon-sm" aria-hidden="true"></i>
+        <span>Changelog</span>
+      </a>
+      <a href="https://paypal.me/gonzsky" target="_blank" rel="noopener">
+        <i data-lucide="coffee" class="icon-sm" aria-hidden="true"></i>
+        <span data-i18n="footer_support">Traktir kopi</span>
+      </a>
     </div>
   </footer>
 
@@ -596,128 +1344,173 @@
     const i18n = {
       id: {
         nav_features: "Fitur",
-        nav_setup: "Cara pakai",
-        hero_title: "Rich Presence Discord kustom, langsung dari Android.",
-        hero_lead: "Tampilkan status aktivitas Discord sesuai keinginanmu tanpa perlu menyalakan PC. Berjalan ringan di latar belakang dengan indikator ping langsung dan override otomatis per aplikasi.",
+        nav_setup: "Setup",
+        hero_pill: "Discord RPC Engine • Android",
+        hero_h1_a: "Level up status",
+        hero_h1_b: "Discord di HP kamu.",
+        hero_lead: "Tampilkan Playing, Listening, atau Watching langsung dari Android tanpa PC. Dilengkapi ping gateway real-time, animasi aktif, dan App Override otomatis saat push rank.",
         btn_download: "Unduh APK v3.0.0",
-        link_changelog: "Lihat changelog",
-        meta_note: "Android 7.0 ke atas. Gratis dan open source (MIT). Tersedia dalam bahasa Indonesia & Inggris.",
-        demo_connected: "Terhubung",
-        features_title: "Yang ada di CustomRPC",
-        features_sub: "Fokus pada kestabilan koneksi latar belakang dan kemudahan pengaturan.",
-        f1_t: "Status koneksi & heartbeat langsung",
-        f1_d: "Menampilkan latensi gateway Discord (ms) dan waktu heartbeat terakhir secara langsung, serta otomatis menyambung ulang jika jaringan HP sempat putus.",
-        f2_t: "Override otomatis per aplikasi",
-        f2_d: "Atur status berbeda untuk tiap aplikasi Android. Begitu aplikasi dibuka, status Discord berubah otomatis, lalu kembali ke status utama saat ditutup.",
-        f3_t: "Verifikasi Application ID & pemilih aset",
-        f3_d: "Cek validitas Application ID langsung ke endpoint publik Discord tanpa mengirim token akun, lalu pilih gambar aset aplikasi lewat pratinjau thumbnail.",
-        f4_t: "Kustomisasi lengkap & dual bahasa",
-        f4_d: "Mendukung jenis aktivitas, detail, status, party, timestamp, hingga 2 tombol tautan. Bahasa mengikuti sistem atau bisa diganti langsung di Pengaturan.",
-        setup_title: "Cara mulai",
-        setup_sub: "Aplikasi memandu pengguna baru dalam dua langkah awal sebelum masuk ke beranda.",
-        s1_t: "Pasang APK terbaru.",
-        s1_d: " Unduh file Debug APK dari halaman Releases GitHub dan pasang langsung di perangkat Android kamu.",
-        s2_t: "Masuk dengan akun Discord.",
-        s2_d: " Gunakan tombol Ambil token dari Discord untuk mengisi kolom token otomatis, atau tempel token secara manual lalu ketuk Masuk.",
-        s3_t: "Masukkan Application ID dan hubungkan.",
-        s3_d: " Buat aplikasi gratis di Discord Developer Portal, salin Application ID, verifikasi lewat tombol Cek ID, lalu ketuk Hubungkan.",
-        note_title: "Catatan:",
-        note_body: " CustomRPC menggunakan token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token disimpan secara lokal di perangkat dengan cloud backup dinonaktifkan, dan tidak pernah dikirim ke server pihak ketiga.",
+        rpc_btn_get: "Unduh APK",
+        features_title: "Dibuat buat gamer & pengguna aktif Discord",
+        features_sub: "Stabil di background, ringan di RAM, dan tampil keren di profil Discord kamu.",
+        f1_t: "Live Ping & Heartbeat HUD",
+        f1_d: "Pantau latensi gateway Discord (ms) dan detak heartbeat secara real-time, plus auto-reconnect saat pindah Wi-Fi atau data seluler.",
+        f2_t: "App Overrides Otomatis",
+        f2_d: "Buka game atau aplikasi favorit — status Discord langsung berubah otomatis, dan balik ke custom status begitu kamu keluar.",
+        f3_t: "App ID Checker & Asset Picker",
+        f3_d: "Cek validitas Application ID langsung ke endpoint publik Discord tanpa kirim token, dan pilih gambar aset lewat pratinjau thumbnail.",
+        f4_t: "Kustomisasi Total & Dual Bahasa",
+        f4_d: "Bebas atur tipe aktivitas, detail, party, timestamp, hingga 2 tombol URL. Tersedia bahasa Indonesia & Inggris di Pengaturan.",
+        setup_title: "Aktif dalam kurang dari 1 menit",
+        setup_sub: "Onboarding 2 langkah di dalam aplikasi memandu dari awal sampai status tampil live.",
+        s1_t: "Pasang APK v3.0.0",
+        s1_d: "Unduh Debug APK terbaru dari GitHub Releases lalu pasang langsung di HP Android kamu (Android 7.0+).",
+        s2_t: "Login & Cek App ID",
+        s2_d: "Ambil token via Discord atau tempel manual, lalu masukkan Application ID dari Discord Developer Portal dan klik Cek ID.",
+        s3_t: "Hubungkan & Push Rank",
+        s3_d: "Sesuaikan teks, gambar, tombol, atau App Overrides, lalu ketuk Hubungkan. Status langsung tampil di profil Discord.",
+        note_title: "Keamanan akun:",
+        note_body: " CustomRPC memakai token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token hanya disimpan lokal dengan cloud backup dimatikan dan tidak pernah dikirim ke server pihak ketiga.",
         footer_by: "Dibuat oleh Khoirul Aksara",
         footer_support: "Traktir kopi",
         elapsed_suffix: "berlalu"
       },
       en: {
         nav_features: "Features",
-        nav_setup: "How it works",
-        hero_title: "Custom Discord Rich Presence, straight from Android.",
-        hero_lead: "Show any custom activity on your Discord profile without leaving a PC on. Runs quietly in the background with live ping status and automatic per-app overrides.",
+        nav_setup: "Setup",
+        hero_pill: "Discord RPC Engine • Android",
+        hero_h1_a: "Level up your",
+        hero_h1_b: "Discord on Android.",
+        hero_lead: "Show custom Playing, Listening, or Watching status straight from Android with no PC needed. Features real-time gateway ping, live animations, and automatic App Overrides.",
         btn_download: "Download APK v3.0.0",
-        link_changelog: "Read changelog",
-        meta_note: "Android 7.0 and up. Free and open source (MIT). Available in English & Bahasa Indonesia.",
-        demo_connected: "Connected",
-        features_title: "What CustomRPC does",
-        features_sub: "Built for background reliability and straightforward configuration.",
-        f1_t: "Live connection & heartbeat status",
-        f1_d: "Shows real-time Discord gateway latency (ms) and last heartbeat timing, with automatic reconnection whenever your mobile network drops.",
-        f2_t: "Automatic per-app overrides",
-        f2_d: "Assign custom presence profiles to individual Android apps. Your status switches when you open the app and reverts once you leave it.",
-        f3_t: "Application ID check & asset browser",
-        f3_d: "Verify Application IDs against Discord's public RPC endpoint without sending your token, and pick uploaded app images from thumbnail previews.",
-        f4_t: "Full customization & bilingual UI",
-        f4_d: "Supports activity types, details, state, party info, timestamps, and up to two link buttons. Follows system language or switches inside Settings.",
-        setup_title: "Getting started",
-        setup_sub: "First-time users are walked through a short two-step setup before reaching the dashboard.",
-        s1_t: "Install the latest APK.",
-        s1_d: " Download the Debug APK from GitHub Releases and install it directly on your Android phone.",
-        s2_t: "Sign in with Discord.",
-        s2_d: " Tap Get token from Discord to fill the token field automatically, or paste your token manually and tap Sign in.",
-        s3_t: "Add your Application ID and connect.",
-        s3_d: " Create an app in the Discord Developer Portal, paste its Application ID, check it with Verify, and tap Connect.",
-        note_title: "Note:",
-        note_body: " CustomRPC uses your Discord user token because Discord does not offer an official OAuth2 scope for mobile Rich Presence. Your token stays on your device with cloud backup disabled and is never sent to third-party servers.",
+        rpc_btn_get: "Get APK",
+        features_title: "Built for mobile gamers & Discord power users",
+        features_sub: "Rock-solid in the background, light on memory, and sharp on your Discord profile.",
+        f1_t: "Live Ping & Heartbeat HUD",
+        f1_d: "Monitor Discord gateway latency (ms) and heartbeat pulses in real time, with automatic reconnect across Wi-Fi and mobile data.",
+        f2_t: "Automatic App Overrides",
+        f2_d: "Launch your favorite game or app and your Discord status updates automatically — then reverts cleanly when you exit.",
+        f3_t: "App ID Checker & Asset Picker",
+        f3_d: "Verify Application IDs via Discord's public endpoint without sending your token, and browse uploaded assets with thumbnails.",
+        f4_t: "Full Customization & Bilingual UI",
+        f4_d: "Customize activity types, details, party info, timestamps, and up to 2 clickable buttons. Switch between English & Indonesian anytime.",
+        setup_title: "Live in under 1 minute",
+        setup_sub: "Two-step in-app onboarding guides you from install to live Discord presence.",
+        s1_t: "Install APK v3.0.0",
+        s1_d: "Download the latest Debug APK from GitHub Releases and install it directly on your Android device (Android 7.0+).",
+        s2_t: "Sign In & Verify App ID",
+        s2_d: "Grab your token via Discord or paste it manually, enter your Application ID from Discord Developer Portal, and tap Verify.",
+        s3_t: "Connect & Queue Up",
+        s3_d: "Set your text, images, buttons, or App Overrides, then tap Connect. Your status goes live instantly.",
+        note_title: "Account privacy:",
+        note_body: " CustomRPC uses your Discord user token because Discord does not offer an official OAuth2 scope for mobile Rich Presence. Your token stays local with cloud backup disabled and is never sent to third-party servers.",
         footer_by: "Built by Khoirul Aksara",
         footer_support: "Buy me a coffee",
         elapsed_suffix: "elapsed"
       }
     };
 
-    const presets = {
+    const artConfig = {
+      game: {
+        bg: "linear-gradient(135deg, #f59e0b, #b45309)",
+        html: '<img class="brand-art" src="https://cdn.simpleicons.org/pubg/FFFFFF" alt="PUBG Mobile">'
+      },
+      watch: {
+        bg: "linear-gradient(135deg, #ff1a1a, #b91c1c)",
+        html: '<img class="brand-art" src="https://cdn.simpleicons.org/youtube/FFFFFF" alt="YouTube">'
+      },
+      spotify: {
+        bg: "linear-gradient(135deg, #1db954, #15803d)",
+        html: '<img class="brand-art" src="https://cdn.simpleicons.org/spotify/FFFFFF" alt="Spotify">'
+      },
       music: {
-        kind: { id: "Mendengarkan", en: "Listening to" },
+        bg: "#2b2d31",
+        html: '<img class="full-art" src="icon.png" alt="ArchRadio">'
+      }
+    };
+
+    const badgeSvgs = {
+      game: {
+        bg: "#5865f2",
+        svg: '<img src="https://cdn.simpleicons.org/android/FFFFFF" alt="" width="11" height="11">'
+      },
+      watch: {
+        bg: "#ef4444",
+        svg: '<img src="https://cdn.simpleicons.org/youtube/FFFFFF" alt="" width="11" height="11">'
+      },
+      spotify: {
+        bg: "#1db954",
+        svg: '<img src="https://cdn.simpleicons.org/spotify/FFFFFF" alt="" width="11" height="11">'
+      },
+      music: {
+        bg: "#5865f2",
+        svg: '<img src="https://cdn.simpleicons.org/discord/FFFFFF" alt="" width="11" height="11">'
+      }
+    };
+
+    const presets = {
+      game: {
+        kind: { id: "SEDANG BERMAIN", en: "PLAYING A GAME" },
+        name: "PUBG Mobile",
+        details: "Erangel — Squad Ranked",
+        state: "In a party (4 of 4)",
+        pingBase: 36
+      },
+      watch: {
+        kind: { id: "MENONTON", en: "WATCHING" },
+        name: "YouTube",
+        details: "MPL ID Grand Finals",
+        state: "Live Stream",
+        pingBase: 41
+      },
+      spotify: {
+        kind: { id: "MENDENGARKAN", en: "LISTENING TO" },
+        name: "Spotify",
+        details: "Night Drive Synthwave",
+        state: "by Various Artists",
+        pingBase: 34
+      },
+      music: {
+        kind: { id: "MENDENGARKAN", en: "LISTENING TO" },
         name: "ArchRadio",
         details: "Lo-Fi Late Night Session",
         state: "Streaming on Android",
-        bg: "#2b2d31",
-        useIcon: true,
-        ping: "38 ms"
-      },
-      game: {
-        kind: { id: "Sedang bermain", en: "Playing" },
-        name: "Mobile Legends",
-        details: "Ranked Match",
-        state: "In game (5 of 5)",
-        bg: "#26365e",
-        label: "ML",
-        ping: "44 ms"
-      },
-      watch: {
-        kind: { id: "Menonton", en: "Watching" },
-        name: "YouTube",
-        details: "Kotlin Conf Keynote",
-        state: "In app",
-        bg: "#6b1f24",
-        label: "YT",
-        ping: "41 ms"
+        pingBase: 39
       }
     };
 
     let currentLang = "id";
-    let currentPreset = "music";
+    let currentPreset = "game";
     let seconds = 0;
 
     const langButtons = document.querySelectorAll(".lang-btn");
     const presetButtons = document.querySelectorAll(".preset-btn");
+    const rpcBox = document.getElementById("rpc-box");
 
-    function renderPreset() {
+    function renderPreset(withFlash = false) {
       const p = presets[currentPreset];
       document.getElementById("demo-kind").textContent = p.kind[currentLang];
       document.getElementById("demo-name").textContent = p.name;
       document.getElementById("demo-details").textContent = p.details;
       document.getElementById("demo-state").textContent = p.state;
-      document.getElementById("demo-ping").textContent = p.ping;
+      document.getElementById("demo-ping").textContent = `${p.pingBase} ms`;
+      const artEl = document.getElementById("demo-art");
+      artEl.style.background = artConfig[currentPreset].bg;
+      artEl.innerHTML = artConfig[currentPreset].html;
 
-      const art = document.getElementById("demo-art");
-      art.style.background = p.bg;
-      if (p.useIcon) {
-        art.innerHTML = '<img src="icon.png" alt="">';
-      } else {
-        art.textContent = p.label;
-      }
+      const badge = badgeSvgs[currentPreset];
+      const badgeInner = document.getElementById("demo-badge-inner");
+      badgeInner.style.background = badge.bg;
+      badgeInner.innerHTML = badge.svg;
 
       presetButtons.forEach((btn) => {
         btn.setAttribute("aria-pressed", String(btn.dataset.preset === currentPreset));
       });
+
+      if (withFlash && rpcBox) {
+        rpcBox.classList.add("flash");
+        setTimeout(() => rpcBox.classList.remove("flash"), 180);
+      }
       renderTimer();
     }
 
@@ -738,7 +1531,7 @@
       langButtons.forEach((btn) => {
         btn.setAttribute("aria-pressed", String(btn.dataset.lang === currentLang));
       });
-      renderPreset();
+      renderPreset(false);
       try { localStorage.setItem("customrpc_docs_lang", currentLang); } catch (_) {}
     }
 
@@ -750,20 +1543,56 @@
       btn.addEventListener("click", () => {
         currentPreset = btn.dataset.preset;
         seconds = 0;
-        renderPreset();
+        renderPreset(true);
       });
     });
 
     setInterval(() => {
       seconds += 1;
       renderTimer();
+      if (seconds % 3 === 0) {
+        const base = presets[currentPreset].pingBase;
+        const jitter = Math.floor(Math.random() * 7) - 3;
+        document.getElementById("demo-ping").textContent = `${base + jitter} ms`;
+      }
     }, 1000);
 
-    const saved = (() => {
-      try { return localStorage.getItem("customrpc_docs_lang"); } catch (_) { return null; }
-    })();
-    const initial = saved || (navigator.language && navigator.language.toLowerCase().startsWith("id") ? "id" : "en");
-    setLanguage(initial);
+    // Subtle 3D tilt on desktop hover
+    const tiltCard = document.getElementById("tilt-card");
+    if (tiltCard && window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {
+      tiltCard.addEventListener("mousemove", (e) => {
+        const rect = tiltCard.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        tiltCard.style.transform = `rotateX(${(-y * 8).toFixed(2)}deg) rotateY(${(x * 8).toFixed(2)}deg)`;
+      });
+      tiltCard.addEventListener("mouseleave", () => {
+        tiltCard.style.transform = "rotateX(0deg) rotateY(0deg)";
+      });
+    }
+
+    function initSeamlessMarquee() {
+      const g1 = document.getElementById("marquee-g1");
+      const g2 = document.getElementById("marquee-g2");
+      if (!g1 || !g2) return;
+      const baseHtml = g1.innerHTML;
+      while (g1.scrollWidth < window.innerWidth + 320) {
+        g1.insertAdjacentHTML("beforeend", baseHtml);
+      }
+      g2.innerHTML = g1.innerHTML;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initSeamlessMarquee();
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+      const saved = (() => {
+        try { return localStorage.getItem("customrpc_docs_lang"); } catch (_) { return null; }
+      })();
+      const initial = saved || (navigator.language && navigator.language.toLowerCase().startsWith("id") ? "id" : "en");
+      setLanguage(initial);
+    });
   </script>
 </body>
 </html>
