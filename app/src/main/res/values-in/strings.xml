@@ -1,102 +1,216 @@
 <resources>
     <string name="app_name">Custom RPC</string>
-    <string name="app_subtitle">Client Discord Rich Presence</string>
-    
-    <!-- Login View -->
-    <string name="title_login">CustomRPC</string>
-    <string name="hint_token">Token Pengguna</string>
-    <string name="btn_login_discord">Login via Discord web (Otomatis)</string>
-    <string name="btn_login">Masuk</string>
-    <string name="btn_token_guide">Cara mendapatkan Token?</string>
-    <string name="msg_enter_token">Silakan masukkan token</string>
-    <string name="msg_token_saved">Token Berhasil Disimpan!</string>
-    <string name="msg_sniffing">Menangkap header \'Authorization\'...</string>
-    
-    <!-- Dashboard View -->
-    <string name="title_dashboard">Dashboard</string>
-    <string name="status_label">STATUS</string>
-    <string name="status_offline">OFFLINE</string>
-    <string name="status_connecting">MENGHUBUNGKAN</string>
-    <string name="status_online">ONLINE</string>
-    <string name="desc_service_idle">Layanan Idle</string>
-    <string name="btn_start">MULAI</string>
-    <string name="btn_stop">BERHENTI</string>
-    <string name="btn_kill_service">Matikan Layanan</string>
-    <string name="btn_configure">Konfigurasi Presence</string>
-    <string name="label_active_preview">Pratinjau Presence Aktif</string>
-    <string name="btn_start_connection">MULAI KONEKSI</string>
-    <string name="btn_stop_connection">BERHENTI KONEKSI</string>
-    <string name="btn_logout">Keluar</string>
-    <string name="desc_battery_opt">Optimasi Baterai Aktif</string>
-    <string name="desc_battery_opt_fix">Klik untuk perbaiki (Disarankan untuk stabilitas 24/7)</string>
-    <string name="msg_disable_opt_manually">Silakan matikan optimasi di pengaturan secara manual</string>
-    <string name="status_no_internet">TIDAK ADA INTERNET</string>
-    <string name="msg_no_internet_warning">Koneksi internet tidak terdeteksi. Presence tidak akan diperbarui.</string>
-    <string name="msg_action_requires_internet">Tindakan ini memerlukan koneksi internet.</string>
-    
-    <!-- Settings View -->
-    <string name="title_configuration">Konfigurasi</string>
-    <string name="hint_app_id">ID Aplikasi</string>
-    <string name="hint_app_name">Nama Aktivitas (Nama Aplikasi Kustom)</string>
-    <string name="label_activity_type">Tipe Aktivitas</string>
-    <string name="label_user_status">Status Pengguna</string>
-    <string name="hint_details">Detail (Baris Atas)</string>
-    <string name="hint_state">State (Baris Bawah)</string>
-    <string name="hint_party_size">Ukuran Party</string>
-    <string name="hint_party_max">Maksimal Party</string>
-    
-    <string name="label_timestamps">Timestamp</string>
-    <string name="btn_ts_start">Mulai</string>
-    <string name="btn_ts_end">Selesai</string>
-    <string name="ts_none">Tidak Ada</string>
-    
-    <string name="label_large_image">Gambar Besar</string>
-    <string name="label_small_image">Gambar Kecil</string>
-    <string name="hint_image_key">Key</string>
-    <string name="hint_image_text">Tooltip</string>
-    
-    <string name="label_btn1">Tombol 1</string>
-    <string name="label_btn2">Tombol 2</string>
-    <string name="hint_btn_label">Label</string>
-    <string name="hint_btn_url">URL</string>
-    
-    <string name="btn_save_apply">Simpan &amp; Terapkan</string>
-    <string name="btn_back_dashboard">Kembali ke Dashboard</string>
+    <string name="app_subtitle">Rich Presence Discord</string>
+    <string name="default_app_name">Aplikasi Kustom</string>
+
+    <!-- Navigasi & Umum -->
+    <string name="cd_settings">Pengaturan</string>
+    <string name="cd_about">Tentang</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_delete">Hapus</string>
+    <string name="cd_fetch_assets">Cari aset</string>
+    <string name="cd_app_logo">Logo Custom RPC</string>
+    <string name="cd_show_token">Tampilkan token</string>
+    <string name="cd_hide_token">Sembunyikan token</string>
+    <string name="cd_clear">Hapus</string>
+    <string name="btn_save">Simpan</string>
+    <string name="btn_edit">Ubah</string>
     <string name="btn_cancel">Batal</string>
-    <string name="label_recent_app_ids">ID Aplikasi Terkini</string>
-    <string name="label_live_preview">Pratinjau Langsung</string>
-    <string name="msg_app_id_token_missing">ID Aplikasi atau Token hilang</string>
-    <string name="msg_network_error">Kesalahan Jaringan</string>
-    <string name="msg_no_assets">Aset tidak ditemukan</string>
-    <string name="msg_failed_api">Gagal API atau tidak ada aset</string>
-    <string name="title_select_asset">Pilih Aset</string>
-    
-    <string name="msg_rpc_updated">RPC Diperbarui!</string>
-    <string name="msg_fetching_assets">Mengambil aset...</string>
-    <string name="msg_no_app_id">Silakan masukkan ID Aplikasi terlebih dahulu</string>
-    <string name="msg_no_assets_found">Tidak ada aset ditemukan untuk ID ini</string>
-    <string name="title_select_image">Pilih Key Gambar</string>
-    
-    <!-- About View -->
-    <string name="about_version">Versi %s</string>
-    <string name="about_dev">Dikembangkan oleh %s</string>
-    <string name="label_tagline1">Jaga Discord presence Anda tetap hidup.</string>
-    <string name="label_tagline2">Sederhana, ringan, persisten.</string>
-    <string name="btn_visit_repo">Kunjungi Repositori</string>
-    <string name="btn_support_dev">Buy Me Coffee</string>
-    <string name="about_desc">Jaga Discord Presence Anda tetap aktif.\nSederhana, Ringan, Persisten.</string>
-    <string name="btn_back">Kembali</string>
-    
-    <!-- Token Guide Dialog -->
-    <string name="dialog_guide_title">Cara Mendapatkan Token</string>
-    <string name="dialog_guide_msg">1. Buka Discord di Web/PC.\n2. Tekan Ctrl+Shift+I -> Network.\n3. Ketik \'/api/\' di filter.\n4. Kirim pesan chat.\n5. Salin nilai header \'authorization\'.</string>
-    <string name="btn_open_login">Buka Login</string>
     <string name="btn_close">Tutup</string>
-    
-    <!-- Service / Notifications -->
-    <string name="notif_channel_name">Saluran Layanan Discord RPC</string>
-    <string name="notif_title_active">Presence Aktif</string>
-    <string name="notif_desc_background">%s berjalan di latar belakang</string>
-    <string name="msg_service_started">Layanan RPC Dimulai</string>
-    <string name="msg_service_killed">Layanan terhenti tiba-tiba! Mencoba memulai ulang...</string>
+    <string name="btn_back">Kembali</string>
+    <string name="option_none">Tanpa gambar</string>
+
+    <!-- Masuk -->
+    <string name="step_indicator">Langkah %1$d dari 2</string>
+    <string name="title_login">CustomRPC</string>
+    <string name="desc_login_intro">Masuk dengan akun Discord kamu agar Custom RPC bisa menampilkan status aktivitas di profilmu.</string>
+    <string name="hint_token">Token Discord</string>
+    <string name="btn_login_discord">Ambil token dari Discord</string>
+    <string name="label_or_paste_manual">atau tempel manual</string>
+    <string name="btn_login">Masuk</string>
+    <string name="btn_token_guide">Panduan ambil token manual</string>
+    <string name="msg_enter_token">Masukkan token dulu.</string>
+    <string name="msg_token_saved">Token tersimpan.</string>
+
+    <!-- Pengaturan App ID (Langkah 2) -->
+    <string name="title_app_setup">Atur Application ID</string>
+    <string name="desc_app_setup">Discord membutuhkan Application ID agar Rich Presence kustom bisa tampil di profil kamu.</string>
+    <string name="title_app_setup_steps">Cara mendapatkan Application ID</string>
+    <string name="desc_app_setup_steps">1. Buka Discord Developer Portal lewat tombol di bawah.\n2. Klik \"New Application\" lalu beri nama bebas.\n3. Buka menu \"General Information\" dan salin Application ID.\n4. Tempel ID tersebut di kolom di bawah ini.</string>
+    <string name="btn_open_dev_portal">Buka Developer Portal</string>
+    <string name="btn_continue_dashboard">Lanjut ke Beranda</string>
+    <string name="err_invalid_app_id">Masukkan Application ID berupa angka yang valid (17–22 digit).</string>
+    <string name="btn_verify_app_id">Cek ID</string>
+    <string name="btn_reset">Reset</string>
+    <string name="desc_app_id_locked_connected">Putuskan koneksi dulu untuk mengganti Application ID.</string>
+    <string name="msg_verifying_app_id">Memeriksa Application ID…</string>
+    <string name="msg_app_id_verified">Terverifikasi: %1$s</string>
+    <string name="err_app_id_not_found">Application ID tidak ditemukan di Discord.</string>
+    <string name="err_app_id_check_network">Gagal memeriksa saat ini. Cek koneksi internetmu.</string>
+    <string name="title_app_id_required">Application ID belum diatur</string>
+    <string name="desc_app_id_required">Isi Application ID Discord dulu sebelum menghubungkan RPC atau membuat override aplikasi.</string>
+    <string name="desc_preview_need_app_id">Isi Application ID Discord dulu agar pratinjau dan Rich Presence bisa digunakan.</string>
+    <string name="btn_go_to_settings">Buka Pengaturan</string>
+    <string name="btn_setup_now">Atur sekarang</string>
+
+    <!-- Panduan Token -->
+    <string name="dialog_guide_title">Cara Mengambil Token</string>
+    <string name="dialog_guide_msg">1. Buka Discord di browser PC.\n2. Tekan Ctrl+Shift+I lalu buka tab Network.\n3. Ketik \'/api/\' di kolom filter.\n4. Kirim pesan apa saja atau pindah channel.\n5. Salin isi header \'authorization\'.</string>
+    <string name="btn_open_login">Buka Discord</string>
+
+    <!-- Dashboard -->
+    <string name="title_dashboard">Beranda</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_connecting">Menghubungkan</string>
+    <string name="status_online">Terhubung</string>
+    <string name="status_no_internet">Tidak Ada Internet</string>
+    <string name="label_active_preview">Pratinjau Aktif</string>
+    <string name="btn_start">Mulai</string>
+    <string name="btn_stop">Hentikan</string>
+    <string name="btn_start_connection">Hubungkan</string>
+    <string name="btn_stop_connection">Putuskan</string>
+    <string name="btn_app_overrides">Override Aplikasi</string>
+    <string name="btn_logout">Keluar</string>
+    <string name="desc_battery_opt">Optimasi baterai masih aktif</string>
+    <string name="desc_battery_opt_fix">Ketuk untuk matikan agar layanan tetap stabil di latar belakang</string>
+    <string name="msg_disable_opt_manually">Matikan optimasi baterai untuk Custom RPC lewat pengaturan HP.</string>
+    <string name="msg_no_internet_warning">Koneksi terputus. Status akan otomatis diperbarui saat online lagi.</string>
+    <string name="msg_action_requires_internet">Tidak ada koneksi internet. Cek jaringanmu dulu.</string>
+
+    <!-- Detail Status Koneksi -->
+    <string name="conn_disconnected">Terputus</string>
+    <string name="conn_opening">Membuka koneksi…</string>
+    <string name="conn_identifying">Masuk ke Discord…</string>
+    <string name="conn_ready">Terhubung</string>
+    <string name="conn_ping">Terhubung • %1$d ms</string>
+    <string name="ping_measuring">Mengukur ping…</string>
+    <string name="ping_value">%1$d ms</string>
+    <string name="heartbeat_just_now">Heartbeat aktif</string>
+    <string name="heartbeat_seconds_ago">Heartbeat %1$d dtk lalu</string>
+    <string name="conn_reconnecting">Menghubungkan ulang…</string>
+    <string name="conn_reconnecting_in">Menghubungkan ulang dalam %1$d dtk…</string>
+    <string name="conn_timeout">Waktu koneksi habis</string>
+    <string name="conn_auth_failed">Token tidak valid atau sesi kedaluwarsa</string>
+    <string name="conn_network_dropped">Koneksi terputus oleh sistem. Menghubungkan ulang…</string>
+    <string name="conn_closed">Terputus (%1$d)</string>
+    <string name="conn_failed">Gagal terhubung: %1$s</string>
+    <string name="conn_heartbeat_timeout">Koneksi terputus (timeout)</string>
+
+    <!-- Pengaturan Presence -->
+    <string name="title_configuration">Pengaturan Presence</string>
+    <string name="section_general">Umum</string>
+    <string name="section_discord_app">Aplikasi Discord</string>
+    <string name="section_details_timing">Detail &amp; Waktu</string>
+    <string name="section_account">Akun</string>
+    <string name="desc_logout_disconnect_first">Putuskan koneksi dulu sebelum keluar.</string>
+    <string name="dialog_logout_title">Keluar dari akun?</string>
+    <string name="dialog_logout_msg">Token yang tersimpan dan sesi login Discord akan dihapus.</string>
+    <string name="label_language">Bahasa</string>
+    <string name="lang_system">Ikuti sistem</string>
+    <string name="lang_english">English</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
+    <string name="label_auto_start_boot">Mulai otomatis saat HP menyala</string>
+    <string name="desc_auto_start_boot">Lanjutkan RPC otomatis setelah HP di-restart</string>
+
+    <string name="label_recent_app_ids">App ID Terakhir</string>
+    <string name="hint_app_id">Application ID</string>
+    <string name="hint_app_name">Nama Aktivitas</string>
+    <string name="label_live_preview">Pratinjau Langsung</string>
+    <string name="label_appearance_status">Status Tampilan</string>
+    <string name="suffix_not_supported">%1$s (Belum didukung)</string>
+    <string name="status_choice_online">Online</string>
+    <string name="status_choice_idle">Idle</string>
+    <string name="status_choice_dnd">Jangan Ganggu</string>
+    <string name="status_choice_invisible">Tak Terlihat</string>
+
+    <string name="label_activity_type">Jenis Aktivitas</string>
+    <string name="activity_playing">Bermain</string>
+    <string name="activity_streaming">Streaming</string>
+    <string name="activity_listening">Mendengarkan</string>
+    <string name="activity_watching">Menonton</string>
+    <string name="activity_custom">Kustom</string>
+    <string name="activity_competing">Berkompetisi</string>
+
+    <string name="preview_playing">Sedang bermain</string>
+    <string name="preview_streaming">Sedang live</string>
+    <string name="preview_listening">Mendengarkan</string>
+    <string name="preview_watching">Menonton</string>
+    <string name="preview_custom">Status Kustom</string>
+    <string name="preview_competing">Berkompetisi di</string>
+    <string name="preview_elapsed">00:00 berlalu</string>
+    <string name="preview_time_left">tersisa %1$02d:%2$02d</string>
+
+    <string name="hint_details">Detail (baris atas)</string>
+    <string name="hint_song_name">Judul lagu</string>
+    <string name="hint_state">Status (baris bawah)</string>
+    <string name="hint_artist_name">Nama artis</string>
+    <string name="hint_custom_status">Teks status kustom</string>
+    <string name="hint_streaming_url">URL Stream (Twitch / YouTube)</string>
+    <string name="hint_party_size">Jumlah Party</string>
+    <string name="hint_party_max">Maks Party</string>
+
+    <string name="label_timestamps">Waktu</string>
+    <string name="ts_none">Tidak ada</string>
+    <string name="ts_elapsed">Waktu berlalu</string>
+    <string name="ts_local">Jam lokal</string>
+    <string name="ts_custom">Rentang khusus</string>
+    <string name="btn_pick_start">Pilih waktu mulai</string>
+    <string name="btn_pick_end">Pilih waktu selesai</string>
+
+    <string name="section_assets">Gambar</string>
+    <string name="hint_large_image_key">Key atau URL gambar besar</string>
+    <string name="hint_large_image_text">Teks hover gambar besar</string>
+    <string name="hint_small_image_key">Key atau URL gambar kecil</string>
+    <string name="hint_small_image_text">Teks hover gambar kecil</string>
+
+    <string name="section_buttons">Tombol</string>
+    <string name="hint_btn1_label">Label tombol 1</string>
+    <string name="hint_btn1_url">URL tombol 1</string>
+    <string name="hint_btn2_label">Label tombol 2</string>
+    <string name="hint_btn2_url">URL tombol 2</string>
+
+    <string name="btn_save_apply">Simpan &amp; Terapkan</string>
+    <string name="btn_back_dashboard">Kembali ke Beranda</string>
+    <string name="title_select_asset">Pilih Aset</string>
+    <string name="msg_app_id_token_missing">Isi Application ID dan token dulu.</string>
+    <string name="msg_network_error">Gagal menghubungi Discord. Cek koneksimu.</string>
+    <string name="msg_no_assets">Belum ada aset di aplikasi ini.</string>
+    <string name="msg_failed_api">Gagal memuat aset. Pastikan App ID benar.</string>
+    <string name="msg_rpc_updated">Presence diperbarui.</string>
+    <string name="msg_no_app_id">Isi Application ID dulu.</string>
+
+    <!-- Override Aplikasi -->
+    <string name="title_app_overrides">Override Aplikasi</string>
+    <string name="label_active_overrides">Override Aktif</string>
+    <string name="hint_search_apps">Cari aplikasi…</string>
+    <string name="dialog_configure_override">RPC untuk %1$s</string>
+    <string name="hint_override_app_id">Application ID (opsional)</string>
+    <string name="hint_override_vars">Variabel: {app_name}, {app_pkg}, {premid_icon}</string>
+    <string name="hint_rpc_name">Nama Aktivitas</string>
+    <string name="hint_override_details">Detail</string>
+    <string name="hint_override_state">Status</string>
+    <string name="hint_override_large_key">Key / URL Gambar Besar</string>
+    <string name="hint_override_large_text">Teks Gambar Besar</string>
+    <string name="hint_override_small_key">Key / URL Gambar Kecil</string>
+    <string name="hint_override_small_text">Teks Gambar Kecil</string>
+    <string name="default_override_details">Bermain {app_name}</string>
+    <string name="default_override_state">Di dalam aplikasi</string>
+    <string name="title_usage_permission">Butuh Izin Akses Penggunaan</string>
+    <string name="desc_usage_permission">Izinkan akses penggunaan agar Custom RPC bisa mendeteksi aplikasi yang sedang dibuka.</string>
+    <string name="btn_grant_permission">Buka Pengaturan</string>
+
+    <!-- Tentang -->
+    <string name="about_version">Versi %1$s</string>
+    <string name="about_dev">Dibuat oleh %1$s</string>
+    <string name="label_tagline1">Biar status Discord kamu tetap aktif di latar belakang.</string>
+    <string name="label_tagline2">Ringan, simpel, dan nggak ribet.</string>
+    <string name="btn_visit_repo">Repositori GitHub</string>
+    <string name="btn_support_dev">Traktir Kopi</string>
+
+    <!-- Layanan, Notifikasi & Quick Settings Tile -->
+    <string name="notif_channel_name">Layanan Discord RPC</string>
+    <string name="notif_title_active">Custom RPC Aktif</string>
+    <string name="notif_desc_background">%1$s berjalan di latar belakang</string>
+    <string name="tile_rpc_on">RPC: AKTIF</string>
+    <string name="tile_rpc_off">RPC: MATI</string>
 </resources>

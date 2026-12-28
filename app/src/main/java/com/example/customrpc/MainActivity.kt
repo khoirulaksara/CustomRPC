@@ -1,101 +1,90 @@
 package com.example.customrpc
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
+import android.Manifest
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.ViewGroup
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
+import android.util.Log
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import com.example.customrpc.ui.theme.*
-import java.util.Calendar
-import java.util.Date
+import androidx.core.content.edit
+import com.example.customrpc.ui.screens.AboutScreen
+import com.example.customrpc.ui.screens.AppOverridesScreen
+import com.example.customrpc.ui.screens.AppSetupScreen
+import com.example.customrpc.ui.screens.DashboardScreen
+import com.example.customrpc.ui.screens.LoginScreen
+import com.example.customrpc.ui.screens.SettingsScreen
+import com.example.customrpc.ui.theme.CustomRPCTheme
 
-import com.example.customrpc.ui.screens.*
+enum class Screen { Login, AppSetup, Dashboard, Settings, About, AppOverrides }
 
-enum class Screen { Login, Dashboard, Settings, About, AppOverrides }
-
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val hasNotifPerm = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!hasNotifPerm) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }
 
-        val sharedPref = getSharedPreferences("RpcSettings", Context.MODE_PRIVATE)
+        val sharedPref = getSharedPreferences("RpcSettings", MODE_PRIVATE)
         setContent {
             CustomRPCTheme {
                 MainApp(sharedPref)
             }
         }
-        
+
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_VIEW) {
-            val uri = intent.data
-            if (uri != null && uri.scheme == "customrpc" && uri.host == "token") {
-                val token = uri.getQueryParameter("value")
-                if (!token.isNullOrEmpty()) {
-                    val sharedPref = getSharedPreferences("RpcSettings", Context.MODE_PRIVATE)
-                    sharedPref.edit().putString("token", token).apply()
-                    Toast.makeText(this, "Token Saved", Toast.LENGTH_SHORT).show()
-                }
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        if (uri.scheme == "customrpc" && uri.host == "token") {
+            val token = uri.getQueryParameter("value")
+            if (!token.isNullOrEmpty()) {
+                val sharedPref = getSharedPreferences("RpcSettings", MODE_PRIVATE)
+                sharedPref.edit { putString("token", token) }
+                Toast.makeText(this, getString(R.string.msg_token_saved), Toast.LENGTH_SHORT).show()
             }
         }
     }
-    
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
@@ -103,29 +92,52 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MainApp(sharedPref: android.content.SharedPreferences) {
-    var currentScreen by remember { 
-        mutableStateOf(if (sharedPref.getString("token", "").isNullOrBlank()) Screen.Login else Screen.Dashboard)
+fun MainApp(sharedPref: SharedPreferences) {
+    var currentScreen by remember {
+        mutableStateOf(
+            RpcValidation.resolveStartScreen(
+                token = sharedPref.getString("token", ""),
+                appId = sharedPref.getString("appId", "")
+            )
+        )
     }
     val context = LocalContext.current
 
-    // Connection Status State
-    var isConnected by remember { mutableStateOf(false) }
-    var connectionMessage by remember { mutableStateOf("OFFLINE") }
+    DisposableEffect(sharedPref) {
+        val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "token" && currentScreen == Screen.Login) {
+                currentScreen = RpcValidation.resolveStartScreen(
+                    token = prefs.getString("token", ""),
+                    appId = prefs.getString("appId", "")
+                )
+            }
+        }
+        sharedPref.registerOnSharedPreferenceChangeListener(prefListener)
+        onDispose {
+            sharedPref.unregisterOnSharedPreferenceChangeListener(prefListener)
+        }
+    }
+
+    var connectionStatus by remember {
+        mutableStateOf(
+            if (RpcService.isRunning) RpcService.currentStatus else ConnectionStatus(ConnectionState.DISCONNECTED)
+        )
+    }
     var isNetworkAvailable by remember { mutableStateOf(true) }
 
     DisposableEffect(context) {
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
-        
+
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 isNetworkAvailable = true
             }
+
             override fun onLost(network: Network) {
-                val currentNetwork = connectivityManager?.activeNetwork
-                val currentCaps = connectivityManager?.getNetworkCapabilities(currentNetwork)
+                val currentCaps = connectivityManager?.getNetworkCapabilities(connectivityManager.activeNetwork)
                 isNetworkAvailable = currentCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
             }
+
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 isNetworkAvailable = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             }
@@ -136,71 +148,101 @@ fun MainApp(sharedPref: android.content.SharedPreferences) {
             .build()
 
         try {
-            // Initial check
-            val activeNetwork = connectivityManager?.activeNetwork
-            val caps = connectivityManager?.getNetworkCapabilities(activeNetwork)
+            val caps = connectivityManager?.getNetworkCapabilities(connectivityManager.activeNetwork)
             isNetworkAvailable = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-
             connectivityManager?.registerNetworkCallback(request, networkCallback)
         } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "Failed to register network callback", e)
-            isNetworkAvailable = true 
+            Log.e("MainActivity", "Failed to register network callback", e)
+            isNetworkAvailable = true
         }
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
-                if (intent?.action == RpcService.ACTION_STATUS_UPDATE) {
-                    isConnected = intent.getBooleanExtra("IS_CONNECTED", false)
-                    connectionMessage = intent.getStringExtra("MESSAGE") ?: "Unknown"
-                }
+                if (intent?.action != RpcService.ACTION_STATUS_UPDATE) return
+                connectionStatus = ConnectionStatus(
+                    state = ConnectionState.fromName(intent.getStringExtra(RpcService.EXTRA_STATE)),
+                    latencyMs = intent.getLongExtra(RpcService.EXTRA_LATENCY_MS, -1L),
+                    lastHeartbeatAt = intent.getLongExtra(RpcService.EXTRA_LAST_HEARTBEAT_AT, 0L),
+                    retrySeconds = intent.getLongExtra(RpcService.EXTRA_RETRY_SECONDS, 0L),
+                    closeCode = intent.getIntExtra(RpcService.EXTRA_CLOSE_CODE, 0),
+                    errorDetail = intent.getStringExtra(RpcService.EXTRA_ERROR_DETAIL).orEmpty()
+                )
             }
         }
-        context.registerReceiver(
-            receiver, 
-            IntentFilter(RpcService.ACTION_STATUS_UPDATE), 
+
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(RpcService.ACTION_STATUS_UPDATE),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
-        // Probe status immediately upon registering
-        val probeIntent = Intent(context, RpcService::class.java).apply { action = RpcService.ACTION_PROBE }
-        context.startService(probeIntent)
+
+        connectionStatus = if (RpcService.isRunning) {
+            RpcService.currentStatus
+        } else {
+            ConnectionStatus(ConnectionState.DISCONNECTED)
+        }
 
         onDispose {
             context.unregisterReceiver(receiver)
-            connectivityManager?.unregisterNetworkCallback(networkCallback)
+            runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
         }
     }
 
     BackHandler(enabled = currentScreen != Screen.Dashboard) {
-        if (currentScreen == Screen.About || currentScreen == Screen.Settings || currentScreen == Screen.AppOverrides) {
-             currentScreen = Screen.Dashboard
-        } else if (currentScreen == Screen.Login) {
-             (context as? android.app.Activity)?.finish()
+        when (currentScreen) {
+            Screen.About, Screen.Settings, Screen.AppOverrides -> currentScreen = Screen.Dashboard
+            Screen.Login, Screen.AppSetup -> (context as? Activity)?.finish()
+            Screen.Dashboard -> Unit
         }
     }
 
+    fun handleLogout() {
+        runCatching {
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
+        }
+        connectionStatus = ConnectionStatus(ConnectionState.DISCONNECTED)
+        currentScreen = Screen.Login
+    }
+
     Surface(
-        modifier = Modifier.fillMaxSize().systemBarsPadding(),
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding(),
         color = MaterialTheme.colorScheme.background
     ) {
         when (currentScreen) {
             Screen.Login -> LoginScreen(
                 sharedPref = sharedPref,
-                onLoginSuccess = { currentScreen = Screen.Dashboard }
+                onLoginSuccess = {
+                    connectionStatus = ConnectionStatus(ConnectionState.DISCONNECTED)
+                    currentScreen = RpcValidation.resolveStartScreen(
+                        token = sharedPref.getString("token", ""),
+                        appId = sharedPref.getString("appId", "")
+                    )
+                }
+            )
+            Screen.AppSetup -> AppSetupScreen(
+                sharedPref = sharedPref,
+                onSetupComplete = { currentScreen = Screen.Dashboard },
+                onLogout = { handleLogout() }
             )
             Screen.Dashboard -> DashboardScreen(
                 sharedPref = sharedPref,
-                isConnected = isConnected,
+                status = connectionStatus,
                 isNetworkAvailable = isNetworkAvailable,
-                message = connectionMessage,
                 onNavigateSettings = { currentScreen = Screen.Settings },
                 onNavigateAbout = { currentScreen = Screen.About },
                 onNavigateOverrides = { currentScreen = Screen.AppOverrides },
-                onLogout = { currentScreen = Screen.Login }
+                onNavigateAppSetup = { currentScreen = Screen.AppSetup }
             )
             Screen.Settings -> SettingsScreen(
                 sharedPref = sharedPref,
                 onBack = { currentScreen = Screen.Dashboard },
-                isConnected = isConnected
+                isConnected = connectionStatus.isConnected || connectionStatus.isConnecting,
+                onLogout = { handleLogout() }
             )
             Screen.About -> AboutScreen(
                 onBack = { currentScreen = Screen.Dashboard }
@@ -212,5 +254,3 @@ fun MainApp(sharedPref: android.content.SharedPreferences) {
         }
     }
 }
-
-// Screens have been moved to com.example.customrpc.ui.screens package.

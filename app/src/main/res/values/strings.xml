@@ -1,102 +1,216 @@
 <resources>
     <string name="app_name">Custom RPC</string>
-    <string name="app_subtitle">Discord Rich Presence Client</string>
-    
-    <!-- Login View -->
+    <string name="app_subtitle">Discord Rich Presence</string>
+    <string name="default_app_name">Custom App</string>
+
+    <!-- Navigation & Common -->
+    <string name="cd_settings">Settings</string>
+    <string name="cd_about">About</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_delete">Delete</string>
+    <string name="cd_fetch_assets">Browse assets</string>
+    <string name="cd_app_logo">Custom RPC logo</string>
+    <string name="cd_show_token">Show token</string>
+    <string name="cd_hide_token">Hide token</string>
+    <string name="cd_clear">Clear</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_edit">Edit</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_back">Back</string>
+    <string name="option_none">None</string>
+
+    <!-- Login -->
+    <string name="step_indicator">Step %1$d of 2</string>
     <string name="title_login">CustomRPC</string>
-    <string name="hint_token">User Token</string>
-    <string name="btn_login_discord">Login via Discord</string>
-    <string name="btn_login">Login</string>
-    <string name="btn_token_guide">How to get Token?</string>
-    <string name="msg_enter_token">Please enter a token</string>
-    <string name="msg_token_saved">Token Retrieved &amp; Saved!</string>
-    <string name="msg_sniffing">Sniffing \'Authorization\' header...</string>
-    
-    <!-- Dashboard View -->
+    <string name="desc_login_intro">Sign in with your Discord account so Custom RPC can update your activity status.</string>
+    <string name="hint_token">Discord Token</string>
+    <string name="btn_login_discord">Get token from Discord</string>
+    <string name="label_or_paste_manual">or paste manually</string>
+    <string name="btn_login">Sign in</string>
+    <string name="btn_token_guide">How to get your token manually</string>
+    <string name="msg_enter_token">Enter your token first.</string>
+    <string name="msg_token_saved">Token saved.</string>
+
+    <!-- App ID Setup (Step 2) -->
+    <string name="title_app_setup">Set Up Application ID</string>
+    <string name="desc_app_setup">Discord requires an Application ID to display custom Rich Presence on your profile.</string>
+    <string name="title_app_setup_steps">How to get an Application ID</string>
+    <string name="desc_app_setup_steps">1. Open the Discord Developer Portal below.\n2. Click \"New Application\" and give it any name.\n3. Open \"General Information\" and copy the Application ID.\n4. Paste the ID into the field below.</string>
+    <string name="btn_open_dev_portal">Open Developer Portal</string>
+    <string name="btn_continue_dashboard">Continue to Dashboard</string>
+    <string name="err_invalid_app_id">Enter a valid numeric Application ID (17–22 digits).</string>
+    <string name="btn_verify_app_id">Verify</string>
+    <string name="btn_reset">Reset</string>
+    <string name="desc_app_id_locked_connected">Disconnect first to change Application ID.</string>
+    <string name="msg_verifying_app_id">Checking Application ID…</string>
+    <string name="msg_app_id_verified">Verified: %1$s</string>
+    <string name="err_app_id_not_found">Application ID not found on Discord.</string>
+    <string name="err_app_id_check_network">Could not verify right now. Check your connection.</string>
+    <string name="title_app_id_required">Application ID required</string>
+    <string name="desc_app_id_required">Set your Discord Application ID before connecting or adding app overrides.</string>
+    <string name="desc_preview_need_app_id">Add your Discord Application ID first to preview and use Rich Presence.</string>
+    <string name="btn_go_to_settings">Open Settings</string>
+    <string name="btn_setup_now">Set up now</string>
+
+    <!-- Token Guide Dialog -->
+    <string name="dialog_guide_title">Getting Your Token</string>
+    <string name="dialog_guide_msg">1. Open Discord on a desktop browser.\n2. Press Ctrl+Shift+I and open the Network tab.\n3. Type \'/api/\' in the filter box.\n4. Send any message or switch channels.\n5. Copy the \'authorization\' request header.</string>
+    <string name="btn_open_login">Open Discord</string>
+
+    <!-- Dashboard -->
     <string name="title_dashboard">Dashboard</string>
-    <string name="status_label">STATUS</string>
-    <string name="status_offline">OFFLINE</string>
-    <string name="status_connecting">CONNECTING</string>
-    <string name="status_online">ONLINE</string>
-    <string name="desc_service_idle">Service Idle</string>
-    <string name="btn_start">START</string>
-    <string name="btn_stop">STOP</string>
-    <string name="btn_kill_service">Kill Service</string>
-    <string name="btn_configure">Configure Presence</string>
-    <string name="label_active_preview">Active Presence Preview</string>
-    <string name="btn_start_connection">START CONNECTION</string>
-    <string name="btn_stop_connection">STOP CONNECTION</string>
-    <string name="btn_logout">Logout</string>
-    <string name="desc_battery_opt">Battery Optimization Active</string>
-    <string name="desc_battery_opt_fix">Click to fix (Recommended for 24/7 stability)</string>
-    <string name="msg_disable_opt_manually">Please disable optimization in settings manually</string>
-    <string name="status_no_internet">NO INTERNET</string>
-    <string name="msg_no_internet_warning">No internet connection detected. Presence will not update.</string>
-    <string name="msg_action_requires_internet">This action requires an internet connection.</string>
-    
-    <!-- Settings View -->
-    <string name="title_configuration">Configuration</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_online">Connected</string>
+    <string name="status_no_internet">No Internet</string>
+    <string name="label_active_preview">Active Preview</string>
+    <string name="btn_start">Start</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_start_connection">Connect</string>
+    <string name="btn_stop_connection">Disconnect</string>
+    <string name="btn_app_overrides">App Overrides</string>
+    <string name="btn_logout">Sign out</string>
+    <string name="desc_battery_opt">Battery optimization is on</string>
+    <string name="desc_battery_opt_fix">Tap to turn off so it stays active in the background</string>
+    <string name="msg_disable_opt_manually">Turn off battery optimization for Custom RPC in system settings.</string>
+    <string name="msg_no_internet_warning">You\'re offline. Presence updates will resume once reconnected.</string>
+    <string name="msg_action_requires_internet">No internet connection. Check your network first.</string>
+
+    <!-- Connection Status Details -->
+    <string name="conn_disconnected">Disconnected</string>
+    <string name="conn_opening">Opening connection…</string>
+    <string name="conn_identifying">Signing in to Discord…</string>
+    <string name="conn_ready">Connected</string>
+    <string name="conn_ping">Connected • %1$d ms</string>
+    <string name="ping_measuring">Measuring ping…</string>
+    <string name="ping_value">%1$d ms</string>
+    <string name="heartbeat_just_now">Heartbeat active</string>
+    <string name="heartbeat_seconds_ago">Heartbeat %1$ds ago</string>
+    <string name="conn_reconnecting">Reconnecting…</string>
+    <string name="conn_reconnecting_in">Reconnecting in %1$ds…</string>
+    <string name="conn_timeout">Connection timed out</string>
+    <string name="conn_auth_failed">Invalid token or expired session</string>
+    <string name="conn_network_dropped">Connection dropped. Reconnecting…</string>
+    <string name="conn_closed">Disconnected (%1$d)</string>
+    <string name="conn_failed">Connection failed: %1$s</string>
+    <string name="conn_heartbeat_timeout">Connection lost (heartbeat timeout)</string>
+
+    <!-- Settings / Configuration -->
+    <string name="title_configuration">Presence Settings</string>
+    <string name="section_general">General</string>
+    <string name="section_discord_app">Discord App</string>
+    <string name="section_details_timing">Details &amp; Time</string>
+    <string name="section_account">Account</string>
+    <string name="desc_logout_disconnect_first">Disconnect first before signing out.</string>
+    <string name="dialog_logout_title">Sign out?</string>
+    <string name="dialog_logout_msg">Your saved token and Discord web session will be cleared.</string>
+    <string name="label_language">Language</string>
+    <string name="lang_system">Follow system</string>
+    <string name="lang_english">English</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
+    <string name="label_auto_start_boot">Auto-start on boot</string>
+    <string name="desc_auto_start_boot">Resume RPC automatically after restarting your phone</string>
+
+    <string name="label_recent_app_ids">Recent App IDs</string>
     <string name="hint_app_id">Application ID</string>
-    <string name="hint_app_name">Activity Name (Custom App Name)</string>
+    <string name="hint_app_name">Activity Name</string>
+    <string name="label_live_preview">Live Preview</string>
+    <string name="label_appearance_status">Appearance Status</string>
+    <string name="suffix_not_supported">%1$s (Not supported)</string>
+    <string name="status_choice_online">Online</string>
+    <string name="status_choice_idle">Idle</string>
+    <string name="status_choice_dnd">Do Not Disturb</string>
+    <string name="status_choice_invisible">Invisible</string>
+
     <string name="label_activity_type">Activity Type</string>
-    <string name="label_user_status">User Status</string>
-    <string name="hint_details">Details (Top Line)</string>
-    <string name="hint_state">State (Bottom Line)</string>
+    <string name="activity_playing">Playing</string>
+    <string name="activity_streaming">Streaming</string>
+    <string name="activity_listening">Listening</string>
+    <string name="activity_watching">Watching</string>
+    <string name="activity_custom">Custom</string>
+    <string name="activity_competing">Competing</string>
+
+    <string name="preview_playing">Playing</string>
+    <string name="preview_streaming">Streaming</string>
+    <string name="preview_listening">Listening to</string>
+    <string name="preview_watching">Watching</string>
+    <string name="preview_custom">Custom Status</string>
+    <string name="preview_competing">Competing in</string>
+    <string name="preview_elapsed">00:00 elapsed</string>
+    <string name="preview_time_left">%1$02d:%2$02d left</string>
+
+    <string name="hint_details">Details (top line)</string>
+    <string name="hint_song_name">Song name</string>
+    <string name="hint_state">State (bottom line)</string>
+    <string name="hint_artist_name">Artist name</string>
+    <string name="hint_custom_status">Custom status text</string>
+    <string name="hint_streaming_url">Stream URL (Twitch / YouTube)</string>
     <string name="hint_party_size">Party Size</string>
     <string name="hint_party_max">Party Max</string>
-    
-    <string name="label_timestamps">Timestamps</string>
-    <string name="btn_ts_start">Start</string>
-    <string name="btn_ts_end">End</string>
+
+    <string name="label_timestamps">Timestamp</string>
     <string name="ts_none">None</string>
-    
-    <string name="label_large_image">Large Image</string>
-    <string name="label_small_image">Small Image</string>
-    <string name="hint_image_key">Key</string>
-    <string name="hint_image_text">Tooltip</string>
-    
-    <string name="label_btn1">Button 1</string>
-    <string name="label_btn2">Button 2</string>
-    <string name="hint_btn_label">Label</string>
-    <string name="hint_btn_url">URL</string>
-    
+    <string name="ts_elapsed">Elapsed time</string>
+    <string name="ts_local">Local time</string>
+    <string name="ts_custom">Custom range</string>
+    <string name="btn_pick_start">Pick start time</string>
+    <string name="btn_pick_end">Pick end time</string>
+
+    <string name="section_assets">Images</string>
+    <string name="hint_large_image_key">Large image key or URL</string>
+    <string name="hint_large_image_text">Large image tooltip</string>
+    <string name="hint_small_image_key">Small image key or URL</string>
+    <string name="hint_small_image_text">Small image tooltip</string>
+
+    <string name="section_buttons">Buttons</string>
+    <string name="hint_btn1_label">Button 1 label</string>
+    <string name="hint_btn1_url">Button 1 URL</string>
+    <string name="hint_btn2_label">Button 2 label</string>
+    <string name="hint_btn2_url">Button 2 URL</string>
+
     <string name="btn_save_apply">Save &amp; Apply</string>
     <string name="btn_back_dashboard">Back to Dashboard</string>
-    <string name="btn_cancel">Cancel</string>
-    <string name="label_recent_app_ids">Recent App IDs</string>
-    <string name="label_live_preview">Live Preview</string>
-    <string name="msg_app_id_token_missing">App ID or Token is missing</string>
-    <string name="msg_network_error">Network Error</string>
-    <string name="msg_no_assets">No assets found</string>
-    <string name="msg_failed_api">Failed API or no assets</string>
-    <string name="title_select_asset">Select Asset</string>
-    
-    <string name="msg_rpc_updated">RPC Updated!</string>
-    <string name="msg_fetching_assets">Fetching assets...</string>
-    <string name="msg_no_app_id">Please enter Application ID first</string>
-    <string name="msg_no_assets_found">No assets found for this App ID</string>
-    <string name="title_select_image">Select Image Key</string>
-    
-    <!-- About View -->
-    <string name="about_version">Version %s</string>
-    <string name="about_dev">Developed by %s</string>
-    <string name="label_tagline1">Keep your Discord presence alive.</string>
-    <string name="label_tagline2">Simple, lightweight, persistent.</string>
-    <string name="btn_visit_repo">Visit Repository</string>
-    <string name="btn_support_dev">Buy Me Coffee</string>
-    <string name="about_desc">Keep your Discord Presence Alive.\nSimple, Lightweight, Persistent.</string>
-    <string name="btn_back">Back</string>
-    
-    <!-- Token Guide Dialog -->
-    <string name="dialog_guide_title">How to Get Token</string>
-    <string name="dialog_guide_msg">1. Open Discord Web/PC.\n2. Ctrl+Shift+I -> Network.\n3. Type \'/api/\' in filter.\n4. Send a chat message.\n5. Copy the \'authorization\' header value.</string>
-    <string name="btn_open_login">Open Login</string>
-    <string name="btn_close">Close</string>
-    
-    <!-- Service / Notifications -->
-    <string name="notif_channel_name">Discord RPC Service Channel</string>
-    <string name="notif_title_active">Presence Active</string>
-    <string name="notif_desc_background">%s is running in background</string>
-    <string name="msg_service_started">RPC Service Started</string>
-    <string name="msg_service_killed">Service killed unexpectedly! Attempting restart...</string>
+    <string name="title_select_asset">Choose Asset</string>
+    <string name="msg_app_id_token_missing">Fill in your Application ID and token first.</string>
+    <string name="msg_network_error">Couldn\'t reach Discord. Check your connection.</string>
+    <string name="msg_no_assets">No assets found for this app.</string>
+    <string name="msg_failed_api">Couldn\'t load assets. Double-check the App ID.</string>
+    <string name="msg_rpc_updated">Presence updated.</string>
+    <string name="msg_no_app_id">Set an Application ID first.</string>
+
+    <!-- App Overrides -->
+    <string name="title_app_overrides">App Overrides</string>
+    <string name="label_active_overrides">Active Overrides</string>
+    <string name="hint_search_apps">Search apps…</string>
+    <string name="dialog_configure_override">RPC for %1$s</string>
+    <string name="hint_override_app_id">Application ID (optional)</string>
+    <string name="hint_override_vars">Variables: {app_name}, {app_pkg}, {premid_icon}</string>
+    <string name="hint_rpc_name">Activity Name</string>
+    <string name="hint_override_details">Details</string>
+    <string name="hint_override_state">State</string>
+    <string name="hint_override_large_key">Large Image Key / URL</string>
+    <string name="hint_override_large_text">Large Image Tooltip</string>
+    <string name="hint_override_small_key">Small Image Key / URL</string>
+    <string name="hint_override_small_text">Small Image Tooltip</string>
+    <string name="default_override_details">Playing {app_name}</string>
+    <string name="default_override_state">In app</string>
+    <string name="title_usage_permission">Usage Access Needed</string>
+    <string name="desc_usage_permission">Allow usage access so Custom RPC can detect which app you\'re currently using.</string>
+    <string name="btn_grant_permission">Open Settings</string>
+
+    <!-- About -->
+    <string name="about_version">Version %1$s</string>
+    <string name="about_dev">Built by %1$s</string>
+    <string name="label_tagline1">Keep your Discord status active in the background.</string>
+    <string name="label_tagline2">Lightweight, clean, and stays out of your way.</string>
+    <string name="btn_visit_repo">GitHub Repository</string>
+    <string name="btn_support_dev">Buy Me a Coffee</string>
+
+    <!-- Service, Notifications & Quick Settings Tile -->
+    <string name="notif_channel_name">Discord RPC Service</string>
+    <string name="notif_title_active">Custom RPC Active</string>
+    <string name="notif_desc_background">%1$s is running in the background</string>
+    <string name="tile_rpc_on">RPC: ON</string>
+    <string name="tile_rpc_off">RPC: OFF</string>
 </resources>

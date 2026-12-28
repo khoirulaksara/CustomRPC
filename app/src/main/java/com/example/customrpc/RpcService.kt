@@ -1,494 +1,634 @@
 package com.example.customrpc
 
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
+import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.service.quicksettings.TileService
+import android.util.Log
 import androidx.core.app.NotificationCompat
-import android.util.Log // Import Log
-import android.app.usage.UsageStatsManager
-import android.app.usage.UsageEvents
-import android.content.Context
+import androidx.core.content.edit
+import com.example.customrpc.ui.screens.hasUsageStatsPermission
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.util.Calendar
 
 class RpcService : Service(), GatewayStateListener {
+
     private var gateway: DiscordGateway? = null
-    private val connectionTimeoutHandler = Handler(Looper.getMainLooper())
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var connectionTimeoutRunnable: Runnable? = null
+    private var reconnectRunnable: Runnable? = null
     private var reconnectAttempts = 0
-    private val appMonitorHandler = Handler(Looper.getMainLooper())
     private var lastPackage: String? = null
+    private val gson = Gson()
+    private val overrideListType = object : TypeToken<List<AppOverride>>() {}.type
 
-    companion object {
-        const val ACTION_START = "ACTION_START"
-        const val ACTION_STOP = "ACTION_STOP"
-        const val ACTION_UPDATE_PRESENCE = "ACTION_UPDATE_PRESENCE"
-        const val ACTION_PROBE = "ACTION_PROBE"
-        const val ACTION_STATUS_UPDATE = "com.example.customrpc.STATUS_UPDATE"
-        const val CONNECTION_TIMEOUT = 15000L // 15 detik
+    @Volatile private var isIntentionalStop = false
+    private var lastStatus = ConnectionStatus(ConnectionState.DISCONNECTED)
+    private var activeActivityName: String = ""
+
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    private val appMonitorRunnable = object : Runnable {
+        override fun run() {
+            if (gateway != null && lastStatus.isConnected) {
+                checkForegroundApp()
+            }
+            mainHandler.postDelayed(this, APP_POLL_INTERVAL_MS)
+        }
     }
-
-    // Cache state to reply to probes
-    private var lastIsConnected = false
-    private var lastMessage = "Disconnected"
 
     override fun onCreate() {
         super.onCreate()
-        Log.d("RpcService", "onCreate called. Initializing foreground service...")
-        
-        // Always call startForeground in onCreate to prevent ForegroundServiceDidNotStartInTimeException
-        val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
-        val appName = sharedPref.getString("appName", "Custom RPC") ?: "Custom RPC"
-        startPersistentNotification(appName)
+        isRunning = true
+        val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        activeActivityName = sharedPref.getString("appName", null)
+            ?.ifBlank { getString(R.string.app_name) }
+            ?: getString(R.string.app_name)
+        startPersistentNotification(
+            title = getString(R.string.app_name),
+            text = getString(R.string.conn_opening)
+        )
         startAppMonitor()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d("RpcService", "onStartCommand called with action: ${intent?.action}")
+        val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         when (intent?.action) {
-            ACTION_PROBE -> {
-                // Reply immediately with cached state
-                // Use a separate broadcast to avoid blocking
-                // We reuse onStateChange logic but force a broadcast
-                val broadcastIntent = Intent(ACTION_STATUS_UPDATE).apply {
-                    putExtra("IS_CONNECTED", lastIsConnected)
-                    putExtra("MESSAGE", lastMessage)
-                    setPackage(packageName)
-                }
-                sendBroadcast(broadcastIntent)
-            }
+            ACTION_PROBE -> sendStatusBroadcast(lastStatus)
+
             ACTION_START -> {
-                isIntentionalStop = false // Reset intentional stop flag
-                val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
-                val token = intent?.getStringExtra("TOKEN") ?: sharedPref.getString("token", "") ?: ""
-                val appName = intent?.getStringExtra("APP_NAME") ?: sharedPref.getString("appName", "Custom RPC") ?: "Custom RPC"
-                
-                if (token.isBlank()) {
-                    Log.e("RpcService", "Cannot start: Token is empty")
+                isIntentionalStop = false
+                val token = intent.getStringExtra(EXTRA_TOKEN)
+                    ?: sharedPref.getString("token", "").orEmpty()
+                val appId = sharedPref.getString("appId", "").orEmpty()
+                val appName = intent.getStringExtra(EXTRA_APP_NAME)
+                    ?: sharedPref.getString("appName", null)?.ifBlank { getString(R.string.app_name) }
+                    ?: getString(R.string.app_name)
+
+                if (!RpcValidation.hasValidToken(token) || !RpcValidation.isValidDiscordAppId(appId)) {
+                    Log.e(TAG, "Cannot start: token or valid Application ID is missing")
+                    stopServiceCleanly()
                     return START_NOT_STICKY
                 }
 
-                // Hapus pending reconnects
-                reconnectHandler.removeCallbacksAndMessages(null)
-
-                // Hentikan koneksi lama jika ada
+                activeActivityName = appName
+                cancelPendingReconnect()
                 gateway?.close()
 
-                // startPersistentNotification(appName) // Move to onCreate
                 val statusStr = when (sharedPref.getInt("userStatus", 0)) {
                     1 -> "idle"
                     2 -> "dnd"
                     3 -> "invisible"
                     else -> "online"
                 }
-                gateway = DiscordGateway(token, statusStr, this)
-                gateway?.connect()
-                
-                // Update notification with the specific app name from intent if available
-                updateNotification(appName)
-                
+                gateway = DiscordGateway(token, statusStr, this).also { it.connect() }
+
+                updateNotification(
+                    title = getString(R.string.app_name),
+                    text = getString(R.string.conn_opening)
+                )
                 resetReconnection()
-                // Mulai timer timeout
                 startConnectionTimeout()
 
-                // Save active state
-                sharedPref.edit().putBoolean("serviceActive", true).apply()
+                sharedPref.edit { putBoolean("serviceActive", true) }
+                refreshQuickSettingsTile()
             }
+
             ACTION_UPDATE_PRESENCE -> {
                 val presenceData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getSerializableExtra("PRESENCE_DATA", PresenceData::class.java)
+                    intent.getSerializableExtra(EXTRA_PRESENCE_DATA, PresenceData::class.java)
                 } else {
                     @Suppress("DEPRECATION")
-                    intent.getSerializableExtra("PRESENCE_DATA") as? PresenceData
+                    intent.getSerializableExtra(EXTRA_PRESENCE_DATA) as? PresenceData
                 }
-                
                 presenceData?.let {
+                    activeActivityName = it.name.ifBlank { getString(R.string.app_name) }
                     gateway?.updatePresence(it)
+                    if (lastStatus.isConnected) {
+                        updateNotificationForStatus(lastStatus)
+                    }
                 }
             }
-            ACTION_STOP -> {
-                isIntentionalStop = true
-                Log.i("RpcService", "ACTION_STOP received. Closing connection and stopping service.")
-                
-                // Explicitly close gateway and clear reconnects
-                gateway?.close(shutdownClient = true)
-                gateway = null
-                resetReconnection()
-                clearConnectionTimeout()
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
+            ACTION_REFRESH_OVERRIDES -> {
+                lastPackage = null
+                if (gateway != null && lastStatus.isConnected) {
+                    checkForegroundApp()
                 }
-                
-                // Save inactive state
-                val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
-                sharedPref.edit().putBoolean("serviceActive", false).apply()
-                
-                broadcastStatus(false, "Disconnected")
-                stopSelf()
+            }
+
+            ACTION_STOP -> {
+                stopServiceCleanly()
             }
         }
-        val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
+
         val wasActive = sharedPref.getBoolean("serviceActive", false)
         return if (isIntentionalStop || !wasActive) START_NOT_STICKY else START_STICKY
     }
 
-    private fun broadcastStatus(isConnected: Boolean, message: String) {
-        lastIsConnected = isConnected
-        lastMessage = message
-        
+    private fun stopServiceCleanly(finalStatus: ConnectionStatus = ConnectionStatus(ConnectionState.DISCONNECTED)) {
+        isIntentionalStop = true
+        gateway?.close(shutdownClient = true)
+        gateway = null
+        resetReconnection()
+        clearConnectionTimeout()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit { putBoolean("serviceActive", false) }
+        refreshQuickSettingsTile()
+        broadcastStatus(finalStatus)
+        stopSelf()
+    }
+
+    private fun broadcastStatus(status: ConnectionStatus) {
+        lastStatus = status
+        currentStatus = status
+        sendStatusBroadcast(status)
+
+        if (isRunning && !isIntentionalStop) {
+            updateNotificationForStatus(status)
+        }
+    }
+
+    private fun updateNotificationForStatus(status: ConnectionStatus) {
+        val appLabel = activeActivityName.ifBlank { getString(R.string.app_name) }
+        when {
+            status.state == ConnectionState.CONNECTED_PING && status.latencyMs >= 0L -> {
+                updateNotification(
+                    title = getString(R.string.notif_title_active),
+                    text = "$appLabel • ${status.latencyMs} ms"
+                )
+            }
+            status.isConnected -> {
+                updateNotification(
+                    title = getString(R.string.notif_title_active),
+                    text = getString(R.string.notif_desc_background, appLabel)
+                )
+            }
+            else -> {
+                updateNotification(
+                    title = getString(R.string.app_name),
+                    text = status.formatMessage(this)
+                )
+            }
+        }
+    }
+
+    private fun sendStatusBroadcast(status: ConnectionStatus) {
         val intent = Intent(ACTION_STATUS_UPDATE).apply {
-            putExtra("IS_CONNECTED", isConnected)
-            putExtra("MESSAGE", message)
+            putExtra(EXTRA_IS_CONNECTED, status.isConnected)
+            putExtra(EXTRA_STATE, status.state.name)
+            putExtra(EXTRA_LATENCY_MS, status.latencyMs)
+            putExtra(EXTRA_LAST_HEARTBEAT_AT, status.lastHeartbeatAt)
+            putExtra(EXTRA_RETRY_SECONDS, status.retrySeconds)
+            putExtra(EXTRA_CLOSE_CODE, status.closeCode)
+            putExtra(EXTRA_ERROR_DETAIL, status.errorDetail)
             setPackage(packageName)
         }
         sendBroadcast(intent)
-        
-        if (isConnected && message.contains("ms")) {
-            updateNotification(message)
-        }
     }
 
     private fun startConnectionTimeout() {
         clearConnectionTimeout()
-        Log.d("RpcService", "Starting connection timeout timer for ${CONNECTION_TIMEOUT}ms.")
-        connectionTimeoutRunnable = Runnable {
-            Log.w("RpcService", "Connection timeout triggered! Gateway did not respond in time.")
-            // Panggil close tanpa shutdown client agar bisa connect lagi
+        val runnable = Runnable {
+            Log.w(TAG, "Connection timed out")
             gateway?.close(shutdownClient = false)
-            onStateChange(false, "Connection Timed Out")
+            onStateChange(ConnectionStatus(ConnectionState.TIMEOUT))
         }
-        connectionTimeoutHandler.postDelayed(connectionTimeoutRunnable!!, CONNECTION_TIMEOUT)
+        connectionTimeoutRunnable = runnable
+        mainHandler.postDelayed(runnable, CONNECTION_TIMEOUT_MS)
     }
 
     private fun clearConnectionTimeout() {
-        connectionTimeoutRunnable?.let {
-            Log.d("RpcService", "Clearing connection timeout timer.")
-            connectionTimeoutHandler.removeCallbacks(it)
-        }
+        connectionTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        connectionTimeoutRunnable = null
     }
 
     override fun onDestroy() {
-        Log.w("RpcService", "onDestroy called. Service is being stopped.")
-        isIntentionalStop = true // Set this first to prevent any re-entry or reconnects
-        
-        // Stop any pending reconnects immediately
-        reconnectHandler.removeCallbacksAndMessages(null)
+        isRunning = false
+        isIntentionalStop = true
+        cancelPendingReconnect()
         clearConnectionTimeout()
+        stopAppMonitor()
 
         try {
             gateway?.close(shutdownClient = true)
         } catch (e: Exception) {
-            Log.e("RpcService", "Error closing gateway in onDestroy", e)
+            Log.e(TAG, "Error closing gateway", e)
         }
-        gateway = null 
+        gateway = null
 
-        // Release Locks
         if (wakeLock?.isHeld == true) wakeLock?.release()
         if (wifiLock?.isHeld == true) wifiLock?.release()
-        stopAppMonitor()
-        
+
         super.onDestroy()
-        // Broadcast final disconnected state
-        broadcastStatus(false, "Disconnected")
+        if (lastStatus.state != ConnectionState.AUTH_FAILED) {
+            val disconnected = ConnectionStatus(ConnectionState.DISCONNECTED)
+            lastStatus = disconnected
+            currentStatus = disconnected
+            sendStatusBroadcast(disconnected)
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Only restart if it wasn't an intentional stop
         if (!isIntentionalStop) {
-            Log.w("RpcService", "Task Removed (Swiped away). Attempting restart...")
             val restartIntent = Intent(applicationContext, RestartReceiver::class.java)
-            val pendingIntent = android.app.PendingIntent.getBroadcast(
-                applicationContext, 1, restartIntent, android.app.PendingIntent.FLAG_ONE_SHOT or android.app.PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = PendingIntent.getBroadcast(
+                applicationContext,
+                1,
+                restartIntent,
+                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
             )
-            val alarmManager = getSystemService(android.app.AlarmManager::class.java)
-            alarmManager?.set(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1000, pendingIntent)
-        } else {
-             Log.i("RpcService", "Task Removed, but stop was intentional. No restart.")
+            val alarmManager = getSystemService(AlarmManager::class.java)
+            alarmManager?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1000L, pendingIntent)
         }
-        
         super.onTaskRemoved(rootIntent)
     }
 
-    @Volatile private var isIntentionalStop = false
-    private val reconnectHandler = Handler(Looper.getMainLooper())
-
-    override fun onStateChange(isConnected: Boolean, message: String) {
-        Log.d("RpcService", "Gateway state changed: isConnected=$isConnected, message=$message")
-        
-        val isAuthFailed = message.contains("4004") || message.contains("Invalid Session", ignoreCase = true)
-
-        if (isConnected) {
+    override fun onStateChange(status: ConnectionStatus) {
+        if (status.isConnected) {
             clearConnectionTimeout()
             resetReconnection()
-            
-            if (message.contains("Ready", ignoreCase = true)) {
+            if (status.state == ConnectionState.READY) {
+                lastPackage = null
                 restoreLastPresence()
             }
-        } else {
-            if (!isIntentionalStop && !isAuthFailed) {
-                 attemptReconnect()
-            }
+        } else if (status.state == ConnectionState.AUTH_FAILED) {
+            stopServiceCleanly(finalStatus = status)
+            return
+        } else if (!isIntentionalStop) {
+            attemptReconnect()
         }
 
-        broadcastStatus(isConnected, message)
+        broadcastStatus(status)
     }
 
     private fun resetReconnection() {
         reconnectAttempts = 0
-        reconnectHandler.removeCallbacksAndMessages(null)
+        cancelPendingReconnect()
+    }
+
+    private fun cancelPendingReconnect() {
+        reconnectRunnable?.let { mainHandler.removeCallbacks(it) }
+        reconnectRunnable = null
     }
 
     private fun attemptReconnect() {
         if (isIntentionalStop) return
-        
+        cancelPendingReconnect()
+
         reconnectAttempts++
-        val delay = (5 * java.lang.Math.pow(2.0, (reconnectAttempts - 1).coerceAtMost(4).toDouble()) * 1000).toLong()
-        val secondsLeft = delay / 1000
-        
-        Log.w("RpcService", "Reconnecting attempt #$reconnectAttempts in ${secondsLeft}s...")
-        broadcastStatus(false, "Reconnecting in ${secondsLeft}s...")
-        
-        reconnectHandler.postDelayed({
-            Log.i("RpcService", "Auto-Reconnecting now...")
+        val secondsLeft = 5L shl (reconnectAttempts - 1).coerceAtMost(4)
+        val delayMs = secondsLeft * 1000L
+
+        Log.w(TAG, "Reconnect attempt #$reconnectAttempts in ${secondsLeft}s")
+        broadcastStatus(ConnectionStatus(ConnectionState.RECONNECTING_IN, retrySeconds = secondsLeft))
+
+        val runnable = Runnable {
             startConnectionTimeout()
             gateway?.connect()
-        }, delay)
+        }
+        reconnectRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
     }
 
-    private fun updateNotification(text: String) {
-        val largeIconBitmap = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.ic_app_logo_new)
-        val notificationIntent = Intent(this, MainActivity::class.java)
-        val pendingIntent = android.app.PendingIntent.getActivity(
-            this, 0, notificationIntent, android.app.PendingIntent.FLAG_IMMUTABLE
+    private fun updateNotification(title: String, text: String) {
+        val largeIconBitmap = BitmapFactory.decodeResource(resources, R.drawable.ic_app_logo_new)
+        val contentIntent = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-
-        // Actions
         val stopIntent = Intent(this, RpcService::class.java).apply { action = ACTION_STOP }
-        val stopPendingIntent = android.app.PendingIntent.getService(this, 2, stopIntent, android.app.PendingIntent.FLAG_IMMUTABLE)
+        val stopPendingIntent = PendingIntent.getService(this, 2, stopIntent, PendingIntent.FLAG_IMMUTABLE)
 
-        // Ambil nama app dari prefs untuk konsistensi
-        val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
-        val appName = sharedPref.getString("appName", "Custom RPC") ?: "Custom RPC"
-
-        val notification = NotificationCompat.Builder(this, "RPC_CHANNEL_V5")
-            .setContentTitle(getString(R.string.notif_title_active))
-            .setContentText(getString(R.string.notif_desc_background, appName)) // Format string usage
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_app_logo_new)
             .setLargeIcon(largeIconBitmap)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(contentIntent)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setOnlyAlertOnce(true) // PENTING: Jangan bunyi/getar saat update
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(R.drawable.ic_stop, "STOP", stopPendingIntent)
+            .addAction(R.drawable.ic_stop, getString(R.string.btn_stop), stopPendingIntent)
             .build()
-            
-        val notificationManager = getSystemService(android.app.NotificationManager::class.java)
-        notificationManager?.notify(1, notification)
+
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
     }
 
     private fun restoreLastPresence() {
-        val sharedPref = getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE)
-        val appId = sharedPref.getString("appId", "") ?: ""
-        if (appId.isEmpty()) return // No settings saved yet
+        val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val appId = sharedPref.getString("appId", "").orEmpty()
+        if (appId.isEmpty()) return
 
         try {
-             val presence = PresenceData(
+            val timestampMode = sharedPref.getInt("timestampMode", 2)
+            val presence = PresenceData(
                 appId = appId,
-                name = sharedPref.getString("appName", "Custom RPC") ?: "Custom RPC",
-                details = sharedPref.getString("details", "") ?: "",
-                state = sharedPref.getString("state", "") ?: "",
-                largeImageKey = sharedPref.getString("largeImageKey", "") ?: "",
-                largeImageText = sharedPref.getString("largeImageText", "") ?: "",
-                smallImageKey = sharedPref.getString("smallImageKey", "") ?: "",
-                smallImageText = sharedPref.getString("smallImageText", "") ?: "",
+                name = sharedPref.getString("appName", null)?.ifBlank { getString(R.string.app_name) }
+                    ?: getString(R.string.app_name),
+                details = sharedPref.getString("details", "").orEmpty(),
+                state = sharedPref.getString("state", "").orEmpty(),
+                largeImageKey = sharedPref.getString("largeImageKey", "").orEmpty(),
+                largeImageText = sharedPref.getString("largeImageText", "").orEmpty(),
+                smallImageKey = sharedPref.getString("smallImageKey", "").orEmpty(),
+                smallImageText = sharedPref.getString("smallImageText", "").orEmpty(),
                 activityType = sharedPref.getInt("activityType", 0),
                 partySize = sharedPref.getString("partySize", "")?.toIntOrNull(),
                 partyMax = sharedPref.getString("partyMax", "")?.toIntOrNull(),
-                button1Label = sharedPref.getString("btn1Text", "") ?: "",
-                button1Url = sharedPref.getString("btn1Url", "") ?: "",
-                button2Label = sharedPref.getString("btn2Text", "") ?: "",
-                button2Url = sharedPref.getString("btn2Url", "") ?: "",
-                streamingUrl = sharedPref.getString("streamingUrl", "") ?: "",
-                userStatus = when (try { sharedPref.getInt("userStatus", 0) } catch (e: Exception) { 0 }) {
-                    0 -> "online"
+                button1Label = sharedPref.getString("btn1Text", "").orEmpty(),
+                button1Url = sharedPref.getString("btn1Url", "").orEmpty(),
+                button2Label = sharedPref.getString("btn2Text", "").orEmpty(),
+                button2Url = sharedPref.getString("btn2Url", "").orEmpty(),
+                streamingUrl = sharedPref.getString("streamingUrl", "").orEmpty(),
+                userStatus = when (runCatching { sharedPref.getInt("userStatus", 0) }.getOrDefault(0)) {
                     1 -> "idle"
                     2 -> "dnd"
                     3 -> "invisible"
                     else -> "online"
                 },
-                timestampStart = when (sharedPref.getInt("timestampMode", 2)) {
-                    1 -> System.currentTimeMillis() // Elapsed Time (Start now)
-                    2 -> { // Local Time (Start of Day)
-                         val cal = java.util.Calendar.getInstance()
-                         cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-                         cal.set(java.util.Calendar.MINUTE, 0)
-                         cal.set(java.util.Calendar.SECOND, 0)
-                         cal.timeInMillis
-                    }
-                    3 -> sharedPref.getLong("customStartTime", 0L).takeIf { it != 0L } // Custom
+                timestampStart = when (timestampMode) {
+                    1 -> System.currentTimeMillis()
+                    2 -> Calendar.getInstance().apply {
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                    }.timeInMillis
+                    3 -> sharedPref.getLong("customStartTime", 0L).takeIf { it != 0L }
                     else -> null
                 },
-                timestampEnd = when (sharedPref.getInt("timestampMode", 2)) {
-                    3 -> sharedPref.getLong("customEndTime", 0L).takeIf { it != 0L }
-                    else -> null
+                timestampEnd = if (timestampMode == 3) {
+                    sharedPref.getLong("customEndTime", 0L).takeIf { it != 0L }
+                } else {
+                    null
                 }
             )
-            Log.i("RpcService", "Restoring last presence: $presence")
             gateway?.updatePresence(presence)
         } catch (e: Exception) {
-            Log.e("RpcService", "Failed to restore presence: ${e.message}")
+            Log.e(TAG, "Failed to restore presence", e)
         }
     }
 
-    private var wakeLock: android.os.PowerManager.WakeLock? = null
-    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
-
-    private fun startPersistentNotification(appName: String?) {
-        val finalAppName = appName ?: getSharedPreferences("RpcSettings", android.content.Context.MODE_PRIVATE).getString("appName", "Custom RPC") ?: "Custom RPC"
-
-        // Acquire WakeLock (Only if not already held)
-        if (wakeLock == null) {
-            val powerManager = getSystemService(android.os.PowerManager::class.java)
-            wakeLock = powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "CustomRPC::WakeLock")
-            wakeLock?.acquire(10*60*60*1000L /*10 hours*/)
+    private fun startPersistentNotification(title: String, text: String) {
+        if (wakeLock?.isHeld != true) {
+            val powerManager = getSystemService(PowerManager::class.java)
+            wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CustomRPC::WakeLock")
+            wakeLock?.acquire(WAKELOCK_TIMEOUT_MS)
         }
 
-        // Acquire WifiLock (Only if not already held)
-        if (wifiLock == null) {
-            val wifiManager = getSystemService(android.net.wifi.WifiManager::class.java)
+        if (wifiLock?.isHeld != true) {
+            val wifiManager = getSystemService(WifiManager::class.java)
             val lockMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
             } else {
                 @Suppress("DEPRECATION")
-                android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
             }
             wifiLock = wifiManager?.createWifiLock(lockMode, "CustomRPC::WifiLock")
             wifiLock?.acquire()
         }
 
         createNotificationChannel()
-        
-        // Decode Large Icon (Full Color)
-        val largeIconBitmap = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.ic_app_logo_new)
 
-        // Create PendingIntent to open MainActivity
-        val notificationIntent = Intent(this, MainActivity::class.java)
-        val pendingIntent = android.app.PendingIntent.getActivity(
-            this, 0, notificationIntent, android.app.PendingIntent.FLAG_IMMUTABLE
+        val largeIconBitmap = BitmapFactory.decodeResource(resources, R.drawable.ic_app_logo_new)
+        val contentIntent = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopPendingIntent = PendingIntent.getService(
+            this, 2, Intent(this, RpcService::class.java).apply { action = ACTION_STOP }, PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Actions
-        val stopIntent = Intent(this, RpcService::class.java).apply { action = ACTION_STOP }
-        val stopPendingIntent = android.app.PendingIntent.getService(this, 2, stopIntent, android.app.PendingIntent.FLAG_IMMUTABLE)
-
-        val startIntent = Intent(this, RpcService::class.java).apply { action = ACTION_START }
-        val startPendingIntent = android.app.PendingIntent.getService(this, 3, startIntent, android.app.PendingIntent.FLAG_IMMUTABLE)
-
-        val notification = NotificationCompat.Builder(this, "RPC_CHANNEL_V5")
-            .setContentTitle(getString(R.string.notif_title_active))
-            .setContentText(getString(R.string.notif_desc_background, finalAppName))
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_app_logo_new)
             .setLargeIcon(largeIconBitmap)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(contentIntent)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(R.drawable.ic_play, "START", startPendingIntent)
-            .addAction(R.drawable.ic_stop, "STOP", stopPendingIntent)
+            .addAction(R.drawable.ic_stop, getString(R.string.btn_stop), stopPendingIntent)
             .build()
-        startForeground(1, notification)
+        startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
-                "RPC_CHANNEL_V5", // Bump ID again
+                CHANNEL_ID,
                 getString(R.string.notif_channel_name),
-                NotificationManager.IMPORTANCE_HIGH // High importance
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(serviceChannel)
         }
     }
 
-    private val appMonitorRunnable = object : Runnable {
-        override fun run() {
-            if (gateway != null && lastIsConnected) {
-                checkForegroundApp()
-            }
-            appMonitorHandler.postDelayed(this, 8000L) // Poll every 8s
-        }
-    }
-
     private fun startAppMonitor() {
-        appMonitorHandler.removeCallbacks(appMonitorRunnable)
-        appMonitorHandler.postDelayed(appMonitorRunnable, 5000L)
+        mainHandler.removeCallbacks(appMonitorRunnable)
+        mainHandler.postDelayed(appMonitorRunnable, 2_000L)
     }
 
     private fun stopAppMonitor() {
-        appMonitorHandler.removeCallbacks(appMonitorRunnable)
+        mainHandler.removeCallbacks(appMonitorRunnable)
+    }
+
+    private fun refreshQuickSettingsTile() {
+        runCatching {
+            TileService.requestListeningState(this, ComponentName(this, RpcTileService::class.java))
+        }
     }
 
     private fun checkForegroundApp() {
-        val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        if (!hasUsageStatsPermission(this)) return
+        val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
         val endTime = System.currentTimeMillis()
-        val startTime = endTime - 30000 // Last 30s
-        
-        val usageEvents = usageStatsManager.queryEvents(startTime, endTime)
+        val startTime = endTime - 300_000L
+
         var topPackage: String? = null
-        val event = UsageEvents.Event()
-        while (usageEvents.hasNextEvent()) {
-            usageEvents.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-                topPackage = event.packageName
+        var isTopPaused = false
+        val usageEvents = usageStatsManager.queryEvents(startTime, endTime)
+        if (usageEvents != null) {
+            val event = UsageEvents.Event()
+            while (usageEvents.hasNextEvent()) {
+                usageEvents.getNextEvent(event)
+                val pkg = event.packageName
+                if (pkg.isNullOrBlank() || isTransientOverlay(pkg)) continue
+
+                @Suppress("DEPRECATION")
+                when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED,
+                    UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                        topPackage = pkg
+                        isTopPaused = false
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.MOVE_TO_BACKGROUND,
+                    UsageEvents.Event.ACTIVITY_STOPPED -> {
+                        if (pkg == topPackage) {
+                            isTopPaused = true
+                        }
+                    }
+                }
             }
         }
-        
-        if (topPackage != null && topPackage != lastPackage && topPackage != packageName) {
-            Log.d("RpcService", "Foreground app changed: $topPackage")
-            lastPackage = topPackage
-            handleAppChange(topPackage)
+
+        val currentPackage = when {
+            topPackage != null && !isTopPaused -> topPackage
+            topPackage != null && isTopPaused -> "" // App was closed/backgrounded -> revert to default
+            else -> {
+                // No transition in the last 5 minutes: keep current active app if still in foreground.
+                val stats = usageStatsManager.queryUsageStats(
+                    UsageStatsManager.INTERVAL_DAILY,
+                    endTime - 120_000L,
+                    endTime
+                )
+                stats
+                    ?.filter { it.lastTimeUsed > 0L && !isTransientOverlay(it.packageName) }
+                    ?.maxByOrNull { it.lastTimeUsed }
+                    ?.packageName
+                    ?: return
+            }
+        }
+
+        if (currentPackage != lastPackage) {
+            Log.d(TAG, "Foreground app changed: '$lastPackage' -> '$currentPackage'")
+            lastPackage = currentPackage
+            handleAppChange(currentPackage)
         }
     }
 
+    private fun isTransientOverlay(pkg: String): Boolean {
+        if (pkg == "android" || pkg == "com.android.systemui") return true
+        if (pkg.contains("inputmethod", ignoreCase = true) || pkg.contains("keyboard", ignoreCase = true)) {
+            return true
+        }
+        return false
+    }
+
     private fun handleAppChange(pkg: String) {
-        val sharedPref = getSharedPreferences("RpcSettings", Context.MODE_PRIVATE)
+        val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val overridesJson = sharedPref.getString("app_overrides", "[]") ?: "[]"
-        val overrides: List<AppOverride> = Gson().fromJson(overridesJson, object : TypeToken<List<AppOverride>>() {}.type)
-        
+        val overrides: List<AppOverride> = runCatching {
+            gson.fromJson<List<AppOverride>>(overridesJson, overrideListType)
+        }.getOrNull().orEmpty()
+
         val override = overrides.find { it.packageName == pkg }
         if (override != null) {
-            Log.i("RpcService", "Applying override for ${override.appName}")
-            
-            // Apply Dynamic Variables
+            val defaultAppId = sharedPref.getString("appId", "").orEmpty()
+            val effectiveAppId = override.rpcData.appId.ifBlank { defaultAppId }
+            val userStatus = when (runCatching { sharedPref.getInt("userStatus", 0) }.getOrDefault(0)) {
+                1 -> "idle"
+                2 -> "dnd"
+                3 -> "invisible"
+                else -> "online"
+            }
+            val premidIcon = "https://pd.premid.app/icons/${override.appName.lowercase().replace(" ", "")}.png"
+
+            fun String.applyVars(): String =
+                replace("{app_name}", override.appName).replace("{app_pkg}", pkg)
+
+            fun String.applyImageVars(): String {
+                val replaced = replace("{app_pkg}", pkg)
+                    .replace("{app_icon}", "")
+                    .replace("{premid_icon}", premidIcon)
+                    .trim()
+                return replaced
+            }
+
+            val resolvedLargeKey = override.rpcData.largeImageKey.applyImageVars()
+                .ifBlank { sharedPref.getString("largeImageKey", "").orEmpty() }
+
             val dynamicPresence = override.rpcData.copy(
-                name = override.rpcData.name.replace("{app_name}", override.appName).replace("{app_pkg}", pkg),
-                details = override.rpcData.details.replace("{app_name}", override.appName).replace("{app_pkg}", pkg),
-                state = override.rpcData.state.replace("{app_name}", override.appName).replace("{app_pkg}", pkg),
-                largeImageKey = override.rpcData.largeImageKey.replace("{app_pkg}", pkg),
-                smallImageKey = override.rpcData.smallImageKey.replace("{app_pkg}", pkg)
+                appId = effectiveAppId,
+                name = override.rpcData.name.applyVars().ifBlank { override.appName },
+                details = override.rpcData.details.applyVars(),
+                state = override.rpcData.state.applyVars(),
+                largeImageKey = resolvedLargeKey,
+                smallImageKey = override.rpcData.smallImageKey.applyImageVars(),
+                largeImageText = override.rpcData.largeImageText.applyVars(),
+                smallImageText = override.rpcData.smallImageText.applyVars(),
+                button1Label = override.rpcData.button1Label.applyVars(),
+                button1Url = override.rpcData.button1Url.applyVars(),
+                button2Label = override.rpcData.button2Label.applyVars(),
+                button2Url = override.rpcData.button2Url.applyVars(),
+                timestampStart = System.currentTimeMillis(),
+                timestampEnd = null,
+                userStatus = userStatus
             )
-            
+            Log.i(TAG, "Applying App Override for ${override.appName} ($pkg)")
+            activeActivityName = dynamicPresence.name
             gateway?.updatePresence(dynamicPresence)
+            updateNotificationForStatus(lastStatus)
         } else {
-            // Fallback to default
-            Log.d("RpcService", "No override for $pkg, restoring default presence")
+            activeActivityName = sharedPref.getString("appName", null)
+                ?.ifBlank { getString(R.string.app_name) }
+                ?: getString(R.string.app_name)
             restoreLastPresence()
+            updateNotificationForStatus(lastStatus)
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        @Volatile var isRunning: Boolean = false
+            private set
+
+        @Volatile var currentStatus: ConnectionStatus = ConnectionStatus(ConnectionState.DISCONNECTED)
+            private set
+
+        private const val TAG = "RpcService"
+        private const val PREFS_NAME = "RpcSettings"
+        private const val CHANNEL_ID = "RPC_CHANNEL_V5"
+        private const val NOTIFICATION_ID = 1
+        private const val CONNECTION_TIMEOUT_MS = 15_000L
+        private const val APP_POLL_INTERVAL_MS = 3_000L
+        private const val WAKELOCK_TIMEOUT_MS = 10L * 60L * 60L * 1000L
+
+        const val ACTION_START = "ACTION_START"
+        const val ACTION_STOP = "ACTION_STOP"
+        const val ACTION_UPDATE_PRESENCE = "ACTION_UPDATE_PRESENCE"
+        const val ACTION_REFRESH_OVERRIDES = "ACTION_REFRESH_OVERRIDES"
+        const val ACTION_PROBE = "ACTION_PROBE"
+        const val ACTION_STATUS_UPDATE = "com.example.customrpc.STATUS_UPDATE"
+
+        const val EXTRA_TOKEN = "TOKEN"
+        const val EXTRA_APP_NAME = "APP_NAME"
+        const val EXTRA_PRESENCE_DATA = "PRESENCE_DATA"
+        const val EXTRA_IS_CONNECTED = "IS_CONNECTED"
+        const val EXTRA_STATE = "STATE"
+        const val EXTRA_LATENCY_MS = "LATENCY_MS"
+        const val EXTRA_LAST_HEARTBEAT_AT = "LAST_HEARTBEAT_AT"
+        const val EXTRA_RETRY_SECONDS = "RETRY_SECONDS"
+        const val EXTRA_CLOSE_CODE = "CLOSE_CODE"
+        const val EXTRA_ERROR_DETAIL = "ERROR_DETAIL"
+    }
 }
