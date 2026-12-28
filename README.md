@@ -1,5 +1,11 @@
 # CustomRPC for Android
 
+[![Latest Release](https://img.shields.io/github/v/release/khoirulaksara/CustomRPC?style=flat-square&color=5865F2)](https://github.com/khoirulaksara/CustomRPC/releases/latest)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/khoirulaksara/CustomRPC/android-ci.yml?branch=main&style=flat-square&label=build)](https://github.com/khoirulaksara/CustomRPC/actions/workflows/android-ci.yml)
+[![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-10B981?style=flat-square)](https://github.com/khoirulaksara/CustomRPC/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square)](https://kotlinlang.org/)
+[![License: MIT](https://img.shields.io/github/license/khoirulaksara/CustomRPC?style=flat-square)](LICENSE)
+
 CustomRPC is a lightweight Android client for setting and maintaining a custom Discord Rich Presence directly from your phone.
 
 [Download Latest APK](https://github.com/khoirulaksara/CustomRPC/releases/latest) | [Project Page](https://khoirulaksara.github.io/CustomRPC/)
