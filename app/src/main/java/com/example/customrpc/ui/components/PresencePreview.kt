@@ -1,12 +1,34 @@
 package com.example.customrpc.ui.components
 
+import android.graphics.BitmapFactory
+import android.util.Log
+import android.util.LruCache
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -14,61 +36,75 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.customrpc.ui.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import com.example.customrpc.HttpClient
 import com.example.customrpc.R
-import androidx.compose.ui.res.painterResource
+import com.example.customrpc.ui.theme.DiscordDarkBorder
+import com.example.customrpc.ui.theme.DiscordDarkSurface
+import com.example.customrpc.ui.theme.DiscordDarkText
+import com.example.customrpc.ui.theme.DiscordDarkTextMuted
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val discordImageCache = LruCache<String, ImageBitmap>(24)
 
 @Composable
-fun AsyncDiscordImage(url: String, modifier: Modifier) {
-    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    
+fun AsyncDiscordImage(url: String, contentDescription: String?, modifier: Modifier) {
+    var bitmap by remember(url) { mutableStateOf(discordImageCache.get(url)) }
+
     LaunchedEffect(url) {
         if (url.isBlank()) {
             bitmap = null
             return@LaunchedEffect
         }
-        withContext(Dispatchers.IO) {
-            try {
-                val client = OkHttpClient()
+        discordImageCache.get(url)?.let {
+            bitmap = it
+            return@LaunchedEffect
+        }
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
                 val request = Request.Builder().url(url).build()
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val bytes = response.body?.bytes()
-                        if (bytes != null) {
-                            val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                            if (bmp != null) {
-                                bitmap = bmp.asImageBitmap()
-                            }
-                        }
-                    } else {
-                        bitmap = null
+                HttpClient.shared.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val bytes = response.body?.bytes() ?: return@use null
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()?.also {
+                        discordImageCache.put(url, it)
                     }
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("AsyncDiscordImage", "Load failed: ${e.message}")
-                bitmap = null
-            }
+            }.onFailure { e ->
+                Log.e("AsyncDiscordImage", "Failed to load image: ${e.message}")
+            }.getOrNull()
         }
     }
 
-    if (bitmap != null) {
+    val loadedBitmap = bitmap
+    if (loadedBitmap != null) {
         Image(
-            bitmap = bitmap!!,
-            contentDescription = null,
+            bitmap = loadedBitmap,
+            contentDescription = contentDescription,
             modifier = modifier,
             contentScale = ContentScale.Crop
         )
     } else {
-        Box(modifier = modifier.background(Color.DarkGray.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = modifier.background(Color.White.copy(alpha = 0.06f)),
+            contentAlignment = Alignment.Center
+        ) {
             if (url.isNotBlank()) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.dp, color = Color.Gray)
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 1.5.dp,
+                    color = DiscordDarkTextMuted
+                )
             }
         }
     }
@@ -89,106 +125,149 @@ fun PresencePreview(
     startTime: Long? = null,
     endTime: Long? = null
 ) {
-    val activityTypes = listOf("Playing", "Streaming", "Listening to", "Watching", "Custom Status", "Competing in")
-    val typeText = if (type in 0 until activityTypes.size) activityTypes[type] else "Playing"
+    val activityTypes = listOf(
+        stringResource(R.string.preview_playing),
+        stringResource(R.string.preview_streaming),
+        stringResource(R.string.preview_listening),
+        stringResource(R.string.preview_watching),
+        stringResource(R.string.preview_custom),
+        stringResource(R.string.preview_competing)
+    )
+    val typeText = activityTypes.getOrElse(type) { activityTypes.first() }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1F22)), // Discord Card Dark
-        shape = RoundedCornerShape(8.dp)
+        colors = CardDefaults.cardColors(containerColor = DiscordDarkSurface),
+        border = BorderStroke(1.dp, DiscordDarkBorder),
+        shape = RoundedCornerShape(14.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = typeText.uppercase(),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White.copy(alpha = 0.7f)
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = DiscordDarkTextMuted
             )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Large Image
                 Box(contentAlignment = Alignment.BottomEnd) {
                     val fallbackUrl = "https://cdn.discordapp.com/app-icons/1450458624806752470/bdd3cad40808a39d3e614fcbfceebf00.png"
-                    
                     val isLargeNone = largeImageKey.isBlank() || largeImageKey.equals("(none)", ignoreCase = true)
-                    val largeUrl = if (largeImageKey.startsWith("http")) largeImageKey 
-                                  else if (!isLargeNone) "https://cdn.discordapp.com/app-assets/$appId/$largeImageKey.png"
-                                  else fallbackUrl
-                    
+                    val largeUrl = when {
+                        largeImageKey.startsWith("http") -> largeImageKey
+                        !isLargeNone -> "https://cdn.discordapp.com/app-assets/$appId/$largeImageKey.png"
+                        else -> fallbackUrl
+                    }
+
                     AsyncDiscordImage(
                         url = largeUrl,
+                        contentDescription = largeImageText.ifBlank { null },
                         modifier = Modifier
                             .size(64.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Color.Black.copy(alpha = 0.2f))
                     )
-                    
+
                     val isSmallNone = smallImageKey.isBlank() || smallImageKey.equals("(none)", ignoreCase = true)
                     if (!isSmallNone) {
-                        val smallUrl = if (smallImageKey.startsWith("http")) smallImageKey 
-                                      else "https://cdn.discordapp.com/app-assets/$appId/$smallImageKey.png"
-                        
+                        val smallUrl = if (smallImageKey.startsWith("http")) {
+                            smallImageKey
+                        } else {
+                            "https://cdn.discordapp.com/app-assets/$appId/$smallImageKey.png"
+                        }
+
                         AsyncDiscordImage(
                             url = smallUrl,
+                            contentDescription = smallImageText.ifBlank { null },
                             modifier = Modifier
                                 .size(24.dp)
                                 .offset(x = 4.dp, y = 4.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E1F22)) // Match card background
+                                .background(DiscordDarkSurface)
                                 .padding(2.dp)
                                 .clip(CircleShape)
                         )
                     }
                 }
-                
-                Spacer(modifier = Modifier.width(16.dp))
-                
-                Column {
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = appName.ifBlank { "Custom App" },
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        text = appName.ifBlank { stringResource(R.string.default_app_name) },
+                        color = DiscordDarkText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (details.isNotBlank() && type != 4) {
                         Text(
                             text = details,
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 14.sp
+                            color = DiscordDarkText.copy(alpha = 0.82f),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (state.isNotBlank()) {
                         Text(
                             text = state,
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 14.sp
+                            color = DiscordDarkText.copy(alpha = 0.82f),
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    
-                    // Timestamps Preview
+
                     if (type != 4) {
-                        val timeText = when(timestampMode) {
-                            1 -> "00:00 elapsed"
-                            2 -> "00:00 elapsed" // Local time usually starts from 00:00
-                            3 -> {
-                                if (startTime != null && endTime != null) {
-                                    val diff = endTime - startTime
-                                    val hours = diff / (1000 * 60 * 60)
-                                    val mins = (diff / (1000 * 60)) % 60
-                                    String.format("%02d:%02d left", hours, mins)
-                                } else if (startTime != null) {
-                                    "00:00 elapsed"
-                                } else ""
+                        var nowMillis by remember(timestampMode) { mutableLongStateOf(System.currentTimeMillis()) }
+                        val previewStartMillis = remember(timestampMode) { System.currentTimeMillis() }
+
+                        LaunchedEffect(timestampMode, startTime, endTime) {
+                            if (timestampMode !in 1..3) return@LaunchedEffect
+                            while (true) {
+                                nowMillis = System.currentTimeMillis()
+                                delay(1000L)
+                            }
+                        }
+
+                        val timeText = when (timestampMode) {
+                            1 -> {
+                                val elapsedSec = ((nowMillis - previewStartMillis) / 1000L).coerceAtLeast(0L)
+                                val mins = elapsedSec / 60L
+                                val secs = elapsedSec % 60L
+                                stringResource(R.string.preview_elapsed)
+                                    .replace("00:00", String.format(Locale.getDefault(), "%02d:%02d", mins, secs))
+                            }
+                            2 -> remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }.format(Date(nowMillis))
+                            3 -> when {
+                                endTime != null -> {
+                                    val base = startTime?.coerceAtLeast(nowMillis) ?: nowMillis
+                                    val diff = (endTime - base).coerceAtLeast(0L)
+                                    val hours = diff / (1000L * 60L * 60L)
+                                    val mins = (diff / (1000L * 60L)) % 60L
+                                    stringResource(R.string.preview_time_left, hours, mins)
+                                }
+                                startTime != null -> {
+                                    val elapsedSec = ((nowMillis - startTime) / 1000L).coerceAtLeast(0L)
+                                    val mins = elapsedSec / 60L
+                                    val secs = elapsedSec % 60L
+                                    stringResource(R.string.preview_elapsed)
+                                        .replace("00:00", String.format(Locale.getDefault(), "%02d:%02d", mins, secs))
+                                }
+                                else -> ""
                             }
                             else -> ""
                         }
                         if (timeText.isNotEmpty()) {
                             Text(
                                 text = timeText,
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 14.sp
+                                color = DiscordDarkTextMuted,
+                                fontSize = 12.sp
                             )
                         }
                     }
