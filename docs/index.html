@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CustomRPC — Discord Rich Presence for Android</title>
-  <meta name="description" content="Keep your custom Discord Rich Presence active in the background on Android. Lightweight, bilingual, with App Overrides and live heartbeat.">
+  <meta name="description" content="A lightweight Android app for setting and maintaining custom Discord Rich Presence in the background, with per-app overrides and live heartbeat status.">
   <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #12141a;
-      --surface: #1b1e27;
-      --surface-2: #232734;
-      --border: #2c3142;
-      --primary: #5865f2;
-      --violet: #7c5cfc;
-      --emerald: #10b981;
-      --text: #f3f5f9;
-      --muted: #8e96aa;
-      --radius: 16px;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1e222b;
+      --line: #262a35;
+      --text: #eceef2;
+      --muted: #959ba8;
+      --accent: #5865f2;
+      --accent-hover: #4752c4;
+      --green: #23a55a;
     }
 
     *, *::before, *::after {
@@ -27,17 +29,12 @@
       padding: 0;
     }
 
-    html {
-      scroll-behavior: smooth;
-    }
-
     body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background-color: var(--bg);
-      background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(88, 101, 242, 0.22), transparent 70%);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
       color: var(--text);
       line-height: 1.6;
-      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
 
     a {
@@ -45,455 +42,722 @@
       text-decoration: none;
     }
 
-    .container {
-      width: min(1040px, 100% - 2rem);
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      width: min(980px, 100% - 2.25rem);
       margin-inline: auto;
     }
 
+    /* Header */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      backdrop-filter: blur(12px);
-      background: rgba(18, 20, 26, 0.78);
-      border-bottom: 1px solid rgba(44, 49, 66, 0.65);
+      border-bottom: 1px solid var(--line);
     }
 
-    .nav {
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-block: 0.9rem;
+      padding-block: 1.1rem;
       gap: 1rem;
     }
 
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 0.7rem;
+      gap: 0.65rem;
       font-weight: 700;
-      font-size: 1.05rem;
+      font-size: 0.98rem;
+      letter-spacing: -0.01em;
     }
 
     .brand img {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
     }
 
-    .nav-actions {
+    .topnav {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 1.4rem;
+      font-size: 0.88rem;
+      color: var(--muted);
     }
 
-    .lang-toggle {
+    .topnav a:hover {
+      color: var(--text);
+    }
+
+    .lang-switch {
       display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px;
+      align-items: center;
+      gap: 0.35rem;
+      padding-left: 0.9rem;
+      border-left: 1px solid var(--line);
     }
 
     .lang-btn {
+      background: none;
       border: 0;
-      background: transparent;
       color: var(--muted);
-      font-size: 0.78rem;
+      font: inherit;
+      font-size: 0.82rem;
       font-weight: 600;
-      padding: 0.3rem 0.7rem;
-      border-radius: 999px;
       cursor: pointer;
-      transition: background-color 0.2s, color 0.2s;
+      padding: 0.2rem 0.35rem;
+      border-radius: 5px;
+    }
+
+    .lang-btn:hover {
+      color: var(--text);
     }
 
     .lang-btn[aria-pressed="true"] {
-      background: var(--primary);
-      color: #fff;
+      color: var(--text);
+      background: var(--panel-2);
     }
 
+    /* Hero */
     .hero {
-      text-align: center;
-      padding: clamp(3.2rem, 8vw, 5.5rem) 0 3rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: 3rem;
+      align-items: center;
+      padding-block: clamp(3rem, 7vw, 5rem) clamp(2.5rem, 6vw, 4.2rem);
+      border-bottom: 1px solid var(--line);
     }
 
-    .badge {
+    .hero h1 {
+      font-size: clamp(2rem, 4.2vw, 2.95rem);
+      font-weight: 700;
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.1rem;
+    }
+
+    .hero-lead {
+      color: var(--muted);
+      font-size: 1.02rem;
+      max-width: 48ch;
+      margin-bottom: 1.75rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem 1.25rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .btn-download {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.38rem 0.9rem;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: var(--emerald);
-      font-size: 0.82rem;
+      background: var(--accent);
+      color: #fff;
       font-weight: 600;
-      margin-bottom: 1.4rem;
+      font-size: 0.94rem;
+      padding: 0.78rem 1.3rem;
+      border-radius: 10px;
+      transition: background-color 0.15s ease;
     }
 
-    .pulse-dot {
+    .btn-download:hover {
+      background: var(--accent-hover);
+    }
+
+    .link-plain {
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 2px;
+      transition: border-color 0.15s ease;
+    }
+
+    .link-plain:hover {
+      border-color: var(--text);
+    }
+
+    .meta-note {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    /* Interactive Discord Presence Demo */
+    .demo-shell {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.15rem;
+    }
+
+    .demo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.9rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .live-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
-      animation: pulse 2s infinite;
+      background: var(--green);
     }
 
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
-      70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    .discord-card {
+      background: #111214;
+      border: 1px solid #22242a;
+      border-radius: 10px;
+      padding: 0.95rem;
     }
 
-    h1 {
-      font-size: clamp(2.1rem, 5vw, 3.4rem);
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-      margin-bottom: 1rem;
+    .discord-kind {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #b5bac1;
+      margin-bottom: 0.65rem;
     }
 
-    .gradient-text {
-      background: linear-gradient(90deg, #8b95ff, #c084fc);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .hero p {
-      color: var(--muted);
-      font-size: clamp(0.98rem, 2vw, 1.12rem);
-      max-width: 620px;
-      margin: 0 auto 2rem;
-    }
-
-    .cta-group {
+    .discord-row {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
+      align-items: center;
       gap: 0.85rem;
     }
 
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.85rem 1.5rem;
-      border-radius: 14px;
-      font-weight: 600;
-      font-size: 0.95rem;
-      transition: transform 0.15s ease, opacity 0.2s ease, border-color 0.2s ease;
-    }
-
-    .btn:hover {
-      transform: translateY(-1px);
-    }
-
-    .btn-primary {
-      background: linear-gradient(90deg, var(--primary), var(--violet));
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 10px 28px rgba(88, 101, 242, 0.28);
-    }
-
-    .btn-secondary {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      border-color: rgba(88, 101, 242, 0.6);
-    }
-
-    .section {
-      padding: 2.5rem 0;
-    }
-
-    .section-title {
-      font-size: 1.45rem;
-      margin-bottom: 0.4rem;
-    }
-
-    .section-sub {
-      color: var(--muted);
-      font-size: 0.95rem;
-      margin-bottom: 1.6rem;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 1rem;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.35rem;
-    }
-
-    .card-tag {
-      display: inline-block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #9ba5ff;
-      background: rgba(88, 101, 242, 0.14);
-      padding: 0.22rem 0.65rem;
-      border-radius: 999px;
-      margin-bottom: 0.75rem;
-    }
-
-    .card h3 {
-      font-size: 1.05rem;
-      margin-bottom: 0.45rem;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 1rem;
-    }
-
-    .step-num {
-      width: 30px;
-      height: 30px;
+    .discord-art {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      flex-shrink: 0;
       border-radius: 10px;
-      background: rgba(88, 101, 242, 0.18);
-      color: #a5aeff;
-      font-weight: 700;
-      font-size: 0.9rem;
-      display: inline-flex;
+      display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 0.8rem;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #fff;
+      background: #2b2d31;
+      overflow: hidden;
     }
 
-    footer {
-      margin-top: 3rem;
-      border-top: 1px solid var(--border);
-      padding: 1.8rem 0 2.4rem;
+    .discord-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .discord-text {
+      min-width: 0;
+    }
+
+    .discord-name {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #f2f3f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .discord-line {
+      font-size: 0.84rem;
+      color: #b5bac1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .discord-time {
+      font-size: 0.8rem;
+      color: #8e9297;
+      margin-top: 0.1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.9rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--line);
+    }
+
+    .preset-btn {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 0.34rem 0.7rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      color: var(--text);
+      border-color: #3d4354;
+    }
+
+    .preset-btn[aria-pressed="true"] {
+      background: var(--panel-2);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* Sections */
+    .block {
+      padding-block: 3rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .block-head {
+      margin-bottom: 1.8rem;
+    }
+
+    .block h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.35rem;
+    }
+
+    .block-sub {
+      color: var(--muted);
+      font-size: 0.94rem;
+      max-width: 58ch;
+    }
+
+    /* Editorial 2-col feature list */
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.75rem 2.75rem;
+    }
+
+    .feature-item h3 {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .feature-item p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* Steps */
+    .setup-list {
+      list-style: none;
+      display: grid;
+      gap: 1.1rem;
+      max-width: 66ch;
+    }
+
+    .setup-list li {
+      display: grid;
+      grid-template-columns: 1.75rem 1fr;
+      gap: 0.75rem;
+      align-items: baseline;
+    }
+
+    .step-idx {
       color: var(--muted);
       font-size: 0.88rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
-    .footer-inner {
+    .setup-list strong {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .setup-list span {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Disclaimer */
+    .note-box {
+      margin-top: 2.2rem;
+      padding: 0.95rem 1.15rem;
+      border-left: 2px solid var(--line);
+      color: var(--muted);
+      font-size: 0.86rem;
+      max-width: 66ch;
+    }
+
+    .note-box strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Footer */
+    footer {
+      padding-block: 2rem 2.8rem;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
+      font-size: 0.85rem;
+      color: var(--muted);
     }
 
-    .footer-links {
+    .foot-links {
       display: flex;
-      gap: 1.2rem;
+      flex-wrap: wrap;
+      gap: 1.25rem;
     }
 
-    .footer-links a:hover {
+    .foot-links a:hover {
       color: var(--text);
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .pulse-dot { animation: none; }
-      .btn:hover { transform: none; }
-      html { scroll-behavior: auto; }
+    @media (max-width: 780px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+
+      .feature-list {
+        grid-template-columns: 1fr;
+        gap: 1.35rem;
+      }
+
+      .topnav .hide-sm {
+        display: none;
+      }
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="container nav">
+    <div class="wrap topbar">
       <a class="brand" href="#">
-        <img src="icon.png" alt="CustomRPC logo">
+        <img src="icon.png" alt="CustomRPC">
         <span>CustomRPC</span>
       </a>
-      <div class="nav-actions">
-        <div class="lang-toggle" role="group" aria-label="Language">
+      <nav class="topnav" aria-label="Primary">
+        <a class="hide-sm" href="#features" data-i18n="nav_features">Fitur</a>
+        <a class="hide-sm" href="#setup" data-i18n="nav_setup">Cara pakai</a>
+        <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">GitHub</a>
+        <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" class="lang-btn" data-lang="id" aria-pressed="true">ID</button>
           <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
         </div>
-      </div>
+      </nav>
     </div>
   </header>
 
-  <main class="container">
+  <main class="wrap">
     <section class="hero">
-      <div class="badge">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span data-i18n="badge">v3.0.0 • Android 7.0+ (Debug APK siap pasang)</span>
+      <div>
+        <h1 data-i18n="hero_title">Rich Presence Discord kustom, langsung dari Android.</h1>
+        <p class="hero-lead" data-i18n="hero_lead">
+          Tampilkan status aktivitas Discord sesuai keinginanmu tanpa perlu menyalakan PC. Berjalan ringan di latar belakang dengan indikator ping langsung dan override otomatis per aplikasi.
+        </p>
+        <div class="actions">
+          <a class="btn-download" href="https://github.com/khoirulaksara/CustomRPC/releases/latest" target="_blank" rel="noopener" data-i18n="btn_download">
+            Unduh APK v3.0.0
+          </a>
+          <a class="link-plain" href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="link_changelog">
+            Lihat changelog
+          </a>
+        </div>
+        <p class="meta-note" data-i18n="meta_note">Android 7.0 ke atas. Gratis dan open source (MIT). Tersedia dalam bahasa Indonesia &amp; Inggris.</p>
       </div>
-      <h1>
-        <span data-i18n="hero_1">Rich Presence Discord di Android,</span><br>
-        <span class="gradient-text" data-i18n="hero_2">ringan dan jalan terus.</span>
-      </h1>
-      <p data-i18n="hero_desc">
-        Atur status aktivitas Discord sesukamu langsung dari HP. Dilengkapi indikator ping &amp; heartbeat live, App Overrides otomatis, serta dukungan bahasa Indonesia &amp; Inggris.
-      </p>
-      <div class="cta-group">
-        <a class="btn btn-primary" href="https://github.com/khoirulaksara/CustomRPC/releases/latest" target="_blank" rel="noopener">
-          <span data-i18n="btn_download">Unduh APK Terbaru</span>
-        </a>
-        <a class="btn btn-secondary" href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">
-          <span data-i18n="btn_repo">Lihat di GitHub</span>
-        </a>
+
+      <aside class="demo-shell" aria-label="Interactive presence preview">
+        <div class="demo-header">
+          <span class="live-indicator">
+            <span class="dot" aria-hidden="true"></span>
+            <span data-i18n="demo_connected">Terhubung</span>
+          </span>
+          <span id="demo-ping">42 ms</span>
+        </div>
+
+        <div class="discord-card">
+          <div class="discord-kind" id="demo-kind">Mendengarkan</div>
+          <div class="discord-row">
+            <div class="discord-art" id="demo-art">
+              <img src="icon.png" alt="">
+            </div>
+            <div class="discord-text">
+              <div class="discord-name" id="demo-name">ArchRadio</div>
+              <div class="discord-line" id="demo-details">Lo-Fi Late Night Session</div>
+              <div class="discord-line" id="demo-state">Streaming on Android</div>
+              <div class="discord-time" id="demo-time">00:00 berlalu</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preset-bar" role="group" aria-label="Preview presets">
+          <button type="button" class="preset-btn" data-preset="music" aria-pressed="true">ArchRadio</button>
+          <button type="button" class="preset-btn" data-preset="game" aria-pressed="false">Mobile Legends</button>
+          <button type="button" class="preset-btn" data-preset="watch" aria-pressed="false">YouTube</button>
+        </div>
+      </aside>
+    </section>
+
+    <section id="features" class="block">
+      <div class="block-head">
+        <h2 data-i18n="features_title">Yang ada di CustomRPC</h2>
+        <p class="block-sub" data-i18n="features_sub">Fokus pada kestabilan koneksi latar belakang dan kemudahan pengaturan.</p>
+      </div>
+      <div class="feature-list">
+        <div class="feature-item">
+          <h3 data-i18n="f1_t">Status koneksi &amp; heartbeat langsung</h3>
+          <p data-i18n="f1_d">Menampilkan latensi gateway Discord (ms) dan waktu heartbeat terakhir secara langsung, serta otomatis menyambung ulang jika jaringan HP sempat putus.</p>
+        </div>
+        <div class="feature-item">
+          <h3 data-i18n="f2_t">Override otomatis per aplikasi</h3>
+          <p data-i18n="f2_d">Atur status berbeda untuk tiap aplikasi Android. Begitu aplikasi dibuka, status Discord berubah otomatis, lalu kembali ke status utama saat ditutup.</p>
+        </div>
+        <div class="feature-item">
+          <h3 data-i18n="f3_t">Verifikasi Application ID &amp; pemilih aset</h3>
+          <p data-i18n="f3_d">Cek validitas Application ID langsung ke endpoint publik Discord tanpa mengirim token akun, lalu pilih gambar aset aplikasi lewat pratinjau thumbnail.</p>
+        </div>
+        <div class="feature-item">
+          <h3 data-i18n="f4_t">Kustomisasi lengkap &amp; dual bahasa</h3>
+          <p data-i18n="f4_d">Mendukung jenis aktivitas, detail, status, party, timestamp, hingga 2 tombol tautan. Bahasa mengikuti sistem atau bisa diganti langsung di Pengaturan.</p>
+        </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="features-heading">
-      <h2 id="features-heading" class="section-title" data-i18n="features_title">Fitur Utama</h2>
-      <p class="section-sub" data-i18n="features_sub">Dirancang ringan, stabil di latar belakang, dan mudah dipakai sehari-hari.</p>
-      <div class="grid">
-        <article class="card">
-          <span class="card-tag" data-i18n="tag_live">Live Status</span>
-          <h3 data-i18n="f1_title">Animasi &amp; Heartbeat Live</h3>
-          <p data-i18n="f1_desc">Pantau ping (ms) dan detak heartbeat Discord secara langsung supaya kamu tahu layanan benar-benar aktif.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag" data-i18n="tag_auto">Otomatis</span>
-          <h3 data-i18n="f2_title">Override per Aplikasi</h3>
-          <p data-i18n="f2_desc">Status Discord otomatis berubah saat kamu membuka aplikasi pilihan, lalu kembali ke status custom saat ditutup.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag" data-i18n="tag_verify">Verifikasi</span>
-          <h3 data-i18n="f3_title">Cek App ID &amp; Pilih Aset</h3>
-          <p data-i18n="f3_desc">Validasi Application ID langsung ke endpoint publik Discord dan pilih gambar aset lewat pratinjau thumbnail.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag" data-i18n="tag_bilingual">Dual Bahasa</span>
-          <h3 data-i18n="f4_title">Indonesia &amp; English</h3>
-          <p data-i18n="f4_desc">Mendukung bahasa sistem maupun ganti bahasa langsung di dalam Pengaturan kapan saja.</p>
-        </article>
+    <section id="setup" class="block">
+      <div class="block-head">
+        <h2 data-i18n="setup_title">Cara mulai</h2>
+        <p class="block-sub" data-i18n="setup_sub">Aplikasi memandu pengguna baru dalam dua langkah awal sebelum masuk ke beranda.</p>
       </div>
-    </section>
+      <ol class="setup-list">
+        <li>
+          <span class="step-idx">1.</span>
+          <div>
+            <strong data-i18n="s1_t">Pasang APK terbaru.</strong>
+            <span data-i18n="s1_d"> Unduh file Debug APK dari halaman Releases GitHub dan pasang langsung di perangkat Android kamu.</span>
+          </div>
+        </li>
+        <li>
+          <span class="step-idx">2.</span>
+          <div>
+            <strong data-i18n="s2_t">Masuk dengan akun Discord.</strong>
+            <span data-i18n="s2_d"> Gunakan tombol Ambil token dari Discord untuk mengisi kolom token otomatis, atau tempel token secara manual lalu ketuk Masuk.</span>
+          </div>
+        </li>
+        <li>
+          <span class="step-idx">3.</span>
+          <div>
+            <strong data-i18n="s3_t">Masukkan Application ID dan hubungkan.</strong>
+            <span data-i18n="s3_d"> Buat aplikasi gratis di Discord Developer Portal, salin Application ID, verifikasi lewat tombol Cek ID, lalu ketuk Hubungkan.</span>
+          </div>
+        </li>
+      </ol>
 
-    <section class="section" aria-labelledby="guide-heading">
-      <h2 id="guide-heading" class="section-title" data-i18n="guide_title">Cara Mulai</h2>
-      <p class="section-sub" data-i18n="guide_sub">Cukup 3 langkah singkat untuk langsung aktif.</p>
-      <div class="steps">
-        <div class="card">
-          <span class="step-num">1</span>
-          <h3 data-i18n="s1_title">Pasang APK</h3>
-          <p data-i18n="s1_desc">Unduh file APK terbaru dari halaman GitHub Releases lalu pasang di perangkat Android kamu.</p>
-        </div>
-        <div class="card">
-          <span class="step-num">2</span>
-          <h3 data-i18n="s2_title">Masuk &amp; Atur App ID</h3>
-          <p data-i18n="s2_desc">Ambil token lewat Discord atau tempel manual, lalu masukkan Application ID dari Discord Developer Portal.</p>
-        </div>
-        <div class="card">
-          <span class="step-num">3</span>
-          <h3 data-i18n="s3_title">Hubungkan</h3>
-          <p data-i18n="s3_desc">Sesuaikan teks, gambar, tombol, atau Override Aplikasi, lalu ketuk Hubungkan.</p>
-        </div>
+      <div class="note-box">
+        <strong data-i18n="note_title">Catatan:</strong>
+        <span data-i18n="note_body"> CustomRPC menggunakan token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token disimpan secara lokal di perangkat dengan cloud backup dinonaktifkan, dan tidak pernah dikirim ke server pihak ketiga.</span>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container footer-inner">
-      <span data-i18n="footer_copy">Dibuat oleh khoirulaksara • Open Source</span>
-      <div class="footer-links">
-        <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/khoirulaksara/CustomRPC/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://paypal.me/gonzsky" target="_blank" rel="noopener" data-i18n="footer_coffee">Traktir Kopi</a>
-      </div>
+  <footer class="wrap">
+    <span data-i18n="footer_by">Dibuat oleh Khoirul Aksara</span>
+    <div class="foot-links">
+      <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/khoirulaksara/CustomRPC/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/khoirulaksara/CustomRPC/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      <a href="https://paypal.me/gonzsky" target="_blank" rel="noopener" data-i18n="footer_support">Traktir kopi</a>
     </div>
   </footer>
 
   <script>
-    const copy = {
+    const i18n = {
       id: {
-        badge: "v3.0.0 • Android 7.0+ (Debug APK siap pasang)",
-        hero_1: "Rich Presence Discord di Android,",
-        hero_2: "ringan dan jalan terus.",
-        hero_desc: "Atur status aktivitas Discord sesukamu langsung dari HP. Dilengkapi indikator ping & heartbeat live, App Overrides otomatis, serta dukungan bahasa Indonesia & Inggris.",
-        btn_download: "Unduh APK Terbaru",
-        btn_repo: "Lihat di GitHub",
-        features_title: "Fitur Utama",
-        features_sub: "Dirancang ringan, stabil di latar belakang, dan mudah dipakai sehari-hari.",
-        tag_live: "Live Status",
-        f1_title: "Animasi & Heartbeat Live",
-        f1_desc: "Pantau ping (ms) dan detak heartbeat Discord secara langsung supaya kamu tahu layanan benar-benar aktif.",
-        tag_auto: "Otomatis",
-        f2_title: "Override per Aplikasi",
-        f2_desc: "Status Discord otomatis berubah saat kamu membuka aplikasi pilihan, lalu kembali ke status custom saat ditutup.",
-        tag_verify: "Verifikasi",
-        f3_title: "Cek App ID & Pilih Aset",
-        f3_desc: "Validasi Application ID langsung ke endpoint publik Discord dan pilih gambar aset lewat pratinjau thumbnail.",
-        tag_bilingual: "Dual Bahasa",
-        f4_title: "Indonesia & English",
-        f4_desc: "Mendukung bahasa sistem maupun ganti bahasa langsung di dalam Pengaturan kapan saja.",
-        guide_title: "Cara Mulai",
-        guide_sub: "Cukup 3 langkah singkat untuk langsung aktif.",
-        s1_title: "Pasang APK",
-        s1_desc: "Unduh file APK terbaru dari halaman GitHub Releases lalu pasang di perangkat Android kamu.",
-        s2_title: "Masuk & Atur App ID",
-        s2_desc: "Ambil token lewat Discord atau tempel manual, lalu masukkan Application ID dari Discord Developer Portal.",
-        s3_title: "Hubungkan",
-        s3_desc: "Sesuaikan teks, gambar, tombol, atau Override Aplikasi, lalu ketuk Hubungkan.",
-        footer_copy: "Dibuat oleh khoirulaksara • Open Source",
-        footer_coffee: "Traktir Kopi"
+        nav_features: "Fitur",
+        nav_setup: "Cara pakai",
+        hero_title: "Rich Presence Discord kustom, langsung dari Android.",
+        hero_lead: "Tampilkan status aktivitas Discord sesuai keinginanmu tanpa perlu menyalakan PC. Berjalan ringan di latar belakang dengan indikator ping langsung dan override otomatis per aplikasi.",
+        btn_download: "Unduh APK v3.0.0",
+        link_changelog: "Lihat changelog",
+        meta_note: "Android 7.0 ke atas. Gratis dan open source (MIT). Tersedia dalam bahasa Indonesia & Inggris.",
+        demo_connected: "Terhubung",
+        features_title: "Yang ada di CustomRPC",
+        features_sub: "Fokus pada kestabilan koneksi latar belakang dan kemudahan pengaturan.",
+        f1_t: "Status koneksi & heartbeat langsung",
+        f1_d: "Menampilkan latensi gateway Discord (ms) dan waktu heartbeat terakhir secara langsung, serta otomatis menyambung ulang jika jaringan HP sempat putus.",
+        f2_t: "Override otomatis per aplikasi",
+        f2_d: "Atur status berbeda untuk tiap aplikasi Android. Begitu aplikasi dibuka, status Discord berubah otomatis, lalu kembali ke status utama saat ditutup.",
+        f3_t: "Verifikasi Application ID & pemilih aset",
+        f3_d: "Cek validitas Application ID langsung ke endpoint publik Discord tanpa mengirim token akun, lalu pilih gambar aset aplikasi lewat pratinjau thumbnail.",
+        f4_t: "Kustomisasi lengkap & dual bahasa",
+        f4_d: "Mendukung jenis aktivitas, detail, status, party, timestamp, hingga 2 tombol tautan. Bahasa mengikuti sistem atau bisa diganti langsung di Pengaturan.",
+        setup_title: "Cara mulai",
+        setup_sub: "Aplikasi memandu pengguna baru dalam dua langkah awal sebelum masuk ke beranda.",
+        s1_t: "Pasang APK terbaru.",
+        s1_d: " Unduh file Debug APK dari halaman Releases GitHub dan pasang langsung di perangkat Android kamu.",
+        s2_t: "Masuk dengan akun Discord.",
+        s2_d: " Gunakan tombol Ambil token dari Discord untuk mengisi kolom token otomatis, atau tempel token secara manual lalu ketuk Masuk.",
+        s3_t: "Masukkan Application ID dan hubungkan.",
+        s3_d: " Buat aplikasi gratis di Discord Developer Portal, salin Application ID, verifikasi lewat tombol Cek ID, lalu ketuk Hubungkan.",
+        note_title: "Catatan:",
+        note_body: " CustomRPC menggunakan token pengguna Discord karena Discord tidak menyediakan OAuth2 resmi untuk Rich Presence di Android. Token disimpan secara lokal di perangkat dengan cloud backup dinonaktifkan, dan tidak pernah dikirim ke server pihak ketiga.",
+        footer_by: "Dibuat oleh Khoirul Aksara",
+        footer_support: "Traktir kopi",
+        elapsed_suffix: "berlalu"
       },
       en: {
-        badge: "v3.0.0 • Android 7.0+ (Ready-to-install Debug APK)",
-        hero_1: "Discord Rich Presence on Android,",
-        hero_2: "lightweight and always on.",
-        hero_desc: "Customize your Discord activity status straight from your phone. Features live ping & heartbeat monitoring, automatic App Overrides, and full English & Indonesian support.",
-        btn_download: "Download Latest APK",
-        btn_repo: "View on GitHub",
-        features_title: "Key Features",
-        features_sub: "Built to stay lightweight, reliable in the background, and effortless to use.",
-        tag_live: "Live Status",
-        f1_title: "Live Ping & Heartbeat",
-        f1_desc: "See real-time Discord gateway latency (ms) and heartbeat pulses so you always know your presence is active.",
-        tag_auto: "Automatic",
-        f2_title: "Per-App Overrides",
-        f2_desc: "Automatically switch your Discord status when opening selected apps, then revert cleanly when you leave.",
-        tag_verify: "Verified",
-        f3_title: "App ID Checker & Asset Picker",
-        f3_desc: "Verify Application IDs via Discord's public RPC endpoint and browse app image assets with thumbnail previews.",
-        tag_bilingual: "Bilingual",
-        f4_title: "English & Indonesian",
-        f4_desc: "Follows your device language or lets you switch directly inside Settings anytime.",
-        guide_title: "Quick Start",
-        guide_sub: "Up and running in 3 simple steps.",
-        s1_title: "Install the APK",
-        s1_desc: "Download the latest APK from GitHub Releases and install it on your Android device.",
-        s2_title: "Sign In & Set App ID",
-        s2_desc: "Grab your token via Discord or paste it manually, then enter an Application ID from the Discord Developer Portal.",
-        s3_title: "Connect",
-        s3_desc: "Customize your text, images, buttons, or App Overrides, then tap Connect.",
-        footer_copy: "Built by khoirulaksara • Open Source",
-        footer_coffee: "Buy Me a Coffee"
+        nav_features: "Features",
+        nav_setup: "How it works",
+        hero_title: "Custom Discord Rich Presence, straight from Android.",
+        hero_lead: "Show any custom activity on your Discord profile without leaving a PC on. Runs quietly in the background with live ping status and automatic per-app overrides.",
+        btn_download: "Download APK v3.0.0",
+        link_changelog: "Read changelog",
+        meta_note: "Android 7.0 and up. Free and open source (MIT). Available in English & Bahasa Indonesia.",
+        demo_connected: "Connected",
+        features_title: "What CustomRPC does",
+        features_sub: "Built for background reliability and straightforward configuration.",
+        f1_t: "Live connection & heartbeat status",
+        f1_d: "Shows real-time Discord gateway latency (ms) and last heartbeat timing, with automatic reconnection whenever your mobile network drops.",
+        f2_t: "Automatic per-app overrides",
+        f2_d: "Assign custom presence profiles to individual Android apps. Your status switches when you open the app and reverts once you leave it.",
+        f3_t: "Application ID check & asset browser",
+        f3_d: "Verify Application IDs against Discord's public RPC endpoint without sending your token, and pick uploaded app images from thumbnail previews.",
+        f4_t: "Full customization & bilingual UI",
+        f4_d: "Supports activity types, details, state, party info, timestamps, and up to two link buttons. Follows system language or switches inside Settings.",
+        setup_title: "Getting started",
+        setup_sub: "First-time users are walked through a short two-step setup before reaching the dashboard.",
+        s1_t: "Install the latest APK.",
+        s1_d: " Download the Debug APK from GitHub Releases and install it directly on your Android phone.",
+        s2_t: "Sign in with Discord.",
+        s2_d: " Tap Get token from Discord to fill the token field automatically, or paste your token manually and tap Sign in.",
+        s3_t: "Add your Application ID and connect.",
+        s3_d: " Create an app in the Discord Developer Portal, paste its Application ID, check it with Verify, and tap Connect.",
+        note_title: "Note:",
+        note_body: " CustomRPC uses your Discord user token because Discord does not offer an official OAuth2 scope for mobile Rich Presence. Your token stays on your device with cloud backup disabled and is never sent to third-party servers.",
+        footer_by: "Built by Khoirul Aksara",
+        footer_support: "Buy me a coffee",
+        elapsed_suffix: "elapsed"
       }
     };
 
-    const buttons = document.querySelectorAll(".lang-btn");
+    const presets = {
+      music: {
+        kind: { id: "Mendengarkan", en: "Listening to" },
+        name: "ArchRadio",
+        details: "Lo-Fi Late Night Session",
+        state: "Streaming on Android",
+        bg: "#2b2d31",
+        useIcon: true,
+        ping: "38 ms"
+      },
+      game: {
+        kind: { id: "Sedang bermain", en: "Playing" },
+        name: "Mobile Legends",
+        details: "Ranked Match",
+        state: "In game (5 of 5)",
+        bg: "#26365e",
+        label: "ML",
+        ping: "44 ms"
+      },
+      watch: {
+        kind: { id: "Menonton", en: "Watching" },
+        name: "YouTube",
+        details: "Kotlin Conf Keynote",
+        state: "In app",
+        bg: "#6b1f24",
+        label: "YT",
+        ping: "41 ms"
+      }
+    };
+
+    let currentLang = "id";
+    let currentPreset = "music";
+    let seconds = 0;
+
+    const langButtons = document.querySelectorAll(".lang-btn");
+    const presetButtons = document.querySelectorAll(".preset-btn");
+
+    function renderPreset() {
+      const p = presets[currentPreset];
+      document.getElementById("demo-kind").textContent = p.kind[currentLang];
+      document.getElementById("demo-name").textContent = p.name;
+      document.getElementById("demo-details").textContent = p.details;
+      document.getElementById("demo-state").textContent = p.state;
+      document.getElementById("demo-ping").textContent = p.ping;
+
+      const art = document.getElementById("demo-art");
+      art.style.background = p.bg;
+      if (p.useIcon) {
+        art.innerHTML = '<img src="icon.png" alt="">';
+      } else {
+        art.textContent = p.label;
+      }
+
+      presetButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.preset === currentPreset));
+      });
+      renderTimer();
+    }
+
+    function renderTimer() {
+      const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+      const s = String(seconds % 60).padStart(2, "0");
+      document.getElementById("demo-time").textContent = `${m}:${s} ${i18n[currentLang].elapsed_suffix}`;
+    }
 
     function setLanguage(lang) {
-      const dict = copy[lang] || copy.id;
-      document.documentElement.lang = lang;
+      currentLang = i18n[lang] ? lang : "id";
+      const dict = i18n[currentLang];
+      document.documentElement.lang = currentLang;
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         const key = el.getAttribute("data-i18n");
         if (dict[key]) el.textContent = dict[key];
       });
-      buttons.forEach((btn) => {
-        btn.setAttribute("aria-pressed", String(btn.dataset.lang === lang));
+      langButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.lang === currentLang));
       });
-      try { localStorage.setItem("customrpc_docs_lang", lang); } catch (_) {}
+      renderPreset();
+      try { localStorage.setItem("customrpc_docs_lang", currentLang); } catch (_) {}
     }
 
-    buttons.forEach((btn) => {
+    langButtons.forEach((btn) => {
       btn.addEventListener("click", () => setLanguage(btn.dataset.lang));
     });
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentPreset = btn.dataset.preset;
+        seconds = 0;
+        renderPreset();
+      });
+    });
+
+    setInterval(() => {
+      seconds += 1;
+      renderTimer();
+    }, 1000);
 
     const saved = (() => {
       try { return localStorage.getItem("customrpc_docs_lang"); } catch (_) { return null; }
