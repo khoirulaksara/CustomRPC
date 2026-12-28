@@ -1,83 +1,67 @@
-# CustomRPC for Android (Codename: Archangel)
+# CustomRPC for Android
 
-**CustomRPC** is a lightweight, reliable, and persistent Discord Rich Presence (RPC) client for Android. It allows you to display a custom status, "Playing" activity, or detailed presence on your Discord profile directly from your Android device.
+CustomRPC is a lightweight Android client for setting and maintaining a custom Discord Rich Presence directly from your phone.
+
+[Download Latest APK](https://github.com/khoirulaksara/CustomRPC/releases/latest) | [Project Page](https://khoirulaksara.github.io/CustomRPC/)
 
 ![App Icon](icon.png)
 
-## 🌟 Features
+## Features
 
-*   **Persistent Service**: Runs in the background with a persistent notification to keep your presence alive even when the app is closed.
-*   **Auto-Reconnect**: Intelligent reconnection logic handles network drops and service interruptions automatically.
-*   **Rich Customization**:
-    *   **Details & State**: two lines of custom text.
-    *   **Assets**: Support for Large and Small images with tooltips.
-    *   **Buttons**: Add up to 2 clickable buttons (Label & URL).
-    *   **Timestamps**: Show "Elapsed", "Local Time", or a custom range.
-    *   **Activity Types**: Playing, Streaming, Listening, Watching, Competing.
-    *   **User Status**: Set your status to Online, Idle, DnD, or Invisible.
-*   **Magic Asset Picker**: Automatically fetches assets from your Discord Application ID for easy selection.
-*   **Multi-Language Support**:
-    *   🇺🇸 **English** (Default)
-    *   🇮🇩 **Indonesian** (Bahasa Indonesia) - *Automatically detected based on system language.*
-*   **Token Sniffer**: Built-in web login helper to easily retrieve your Discord Auth Token.
+- **Background Service & Auto-Reconnect**: Runs as a foreground service with automatic reconnection when the network drops, plus optional auto-start on device boot and a Quick Settings tile.
+- **Live Ping & Heartbeat**: Displays real-time Discord gateway latency (`ms`) and heartbeat activity so you can tell the connection is still alive.
+- **Full Presence Customization**:
+  - Activity types: Playing, Streaming, Listening, Watching, Custom, and Competing
+  - Details, state, party size/max, and streaming URL
+  - Timestamps: Elapsed, Local time, or Custom range
+  - Large and small images with tooltips and a built-in Discord asset browser
+  - Up to two custom buttons (label and URL)
+  - Appearance status: Online, Idle, Do Not Disturb, or Invisible
+- **App Overrides**: Automatically switches your Discord status when you open specific Android apps (requires Usage Access permission) and reverts to your default presence once you leave them.
+- **Guided Setup & App ID Checker**: Two-step onboarding with an Application ID verifier using Discord's public RPC endpoint and saved recent app labels for quick switching.
+- **Bilingual Support**: Available in English and Bahasa Indonesia. Follows the system language by default and can be switched inside Settings at any time.
 
-## 📸 Screenshots
+## Screenshots
 
 <p align="center">
-  <img src="image/Screenshot_20251218_070912.jpg" width="200" />
-  <img src="image/Screenshot_20251218_070957.jpg" width="200" />
-  <img src="image/Screenshot_20251218_071559.jpg" width="200" />
-  <img src="image/Screenshot%202025-12-18%20071014.png" width="200" />
+  <img src="image/Screenshot_20251218_070912.jpg" width="200" alt="Dashboard screenshot" />
+  <img src="image/Screenshot_20251218_070957.jpg" width="200" alt="Settings screenshot" />
+  <img src="image/Screenshot_20251218_071559.jpg" width="200" alt="Preview screenshot" />
+  <img src="image/Screenshot%202025-12-18%20071014.png" width="200" alt="Discord presence screenshot" />
 </p>
 
-## ⚠️ Disclaimer
+## Installation
 
-**Use at your own risk.**
-This application requires your Discord **User Token** to function. Using a user token for automated actions or "self-botting" can technically violate Discord's Terms of Service. However, this app only sends Rich Presence updates (Identity & Presence), which is generally considered safe for personal use.
-*   **Never share your token with anyone.**
-*   The developer is not responsible for any account bans or restrictions.
+### Download APK
+Grab the latest APK from the [Releases](https://github.com/khoirulaksara/CustomRPC/releases) page and install it on your Android device (Android 7.0 Nougat / API 24 or newer).
 
-## 🚀 Installation
+### Build from Source
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/khoirulaksara/CustomRPC.git
+   ```
+2. Open the project in Android Studio.
+3. Let Gradle sync, then run or build the `app` module.
 
-### Option 1: APK Download
-Check the [Releases](https://github.com/khoirulaksara/CustomRPC/releases) page for the latest `.apk` file. Verify the "Archangel" codename in the About section.
+## Quick Start
 
-### Option 2: Build from Source
-1.  Clone this repository:
-    ```bash
-    git clone https://github.com/khoirulaksara/CustomRPC.git
-    ```
-2.  Open the project in **Android Studio**.
-3.  Sync Gradle and build the project.
-4.  Run on your Android device (Minimum SDK: Android 8.0 Oreo).
+1. **Sign in**: Open the app and either tap **Get token from Discord** to sign in via the built-in browser and auto-fill the token field, or paste your Discord token manually, then tap **Sign in**.
+2. **Set up your Application ID**: Create an application in the [Discord Developer Portal](https://discord.com/developers/applications), copy its Application ID, paste it into the setup screen, optionally verify it with **Verify**, and continue to the dashboard.
+3. **Customize & Connect**: Open **Settings** to configure your activity details, images (tap the search icon to browse uploaded app assets), timestamps, or buttons. Return to the dashboard and tap **Connect**.
 
-## 📖 Usage Guide
+## Tech Stack
 
-### 1. Getting your User Token
-1.  Open the app and click **"How to get Token?"** or **"Login via Discord"**.
-2.  Log in to your Discord account via the built-in browser.
-3.  The app will automatically detect and grab your token from the network headers.
-4.  Alternatively, you can manually paste your token if you already have it.
+- Kotlin
+- Jetpack Compose & Material 3
+- OkHttp (Discord Gateway WebSocket & HTTP)
+- Gson
 
-### 2. Setting up the RPC
-1.  Go to the **Discord Developer Portal** and create a new Application.
-2.  Copy the **Application ID**.
-3.  In the app, click **"Configure Presence"**.
-4.  Paste your **Application ID**.
-5.  Fill in the **Details**, **State**, and **Images**.
-    *   *Tip:* Click the search icon 🔍 next to the image fields to fetch assets from your application.
-6.  Click **"Save & Apply Details"**.
-7.  Return to the dashboard and click **"START"**.
+## Disclaimer
 
-## 🛠️ Technologies
-*   **Language**: Kotlin
-*   **Android SDK**: Native Android Development
-*   **Communication**: WebSocket (for connecting to Discord Gateway)
-*   **UI**: Material Design 3
+Use at your own risk. CustomRPC connects to the Discord Gateway using your Discord user token to send Rich Presence updates. Automated use of user tokens is against Discord's Terms of Service. Never share your token with anyone; the developer is not responsible for any account restrictions.
 
-## 📄 License
+## License
 
-This project is licensed under the **MIT License**.
+Licensed under the [MIT License](LICENSE).
 
----
-*Developed with ❤️ by Khoirul Aksara*
+Built by [Khoirul Aksara](https://github.com/khoirulaksara).
