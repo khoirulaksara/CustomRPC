@@ -64,7 +64,9 @@ Grab the latest APK from the [Releases](https://github.com/khoirulaksara/CustomR
 
 ## Disclaimer
 
-Use at your own risk. CustomRPC connects to the Discord Gateway using your Discord user token to send Rich Presence updates. Automated use of user tokens is against Discord's Terms of Service. Never share your token with anyone; the developer is not responsible for any account restrictions.
+CustomRPC has been tested running continuously for nearly 24 hours without disconnecting, though actual background uptime depends on your Android version, phone manufacturer, and battery optimization settings.
+
+Use at your own risk. Because Discord does not provide an official OAuth2 scope for mobile Rich Presence, CustomRPC connects to the Discord Gateway using your Discord user token. Automated use of user tokens is against Discord's Terms of Service. Your token is stored locally with cloud backup disabled and is never sent to third-party servers. Never share your token with anyone; the developer is not responsible for any account restrictions.
 
 ## License
 
