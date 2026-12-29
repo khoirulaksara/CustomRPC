@@ -993,6 +993,115 @@
 
     .note-box strong { color: var(--text); }
 
+    /* Screenshots Gallery */
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.15rem;
+    }
+
+    .shot-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 0.65rem;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(88, 101, 242, 0.7);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
+    }
+
+    .shot-frame {
+      border-radius: 13px;
+      overflow: hidden;
+      background: #0b0c10;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      aspect-ratio: 9 / 19.5;
+    }
+
+    .shot-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .shot-caption {
+      padding: 0.65rem 0.35rem 0.2rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .shot-caption span:last-child {
+      color: var(--subtle);
+      font-size: 0.74rem;
+    }
+
+    dialog.lightbox {
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #0d0f14;
+      max-width: min(92vw, 440px);
+      max-height: 90vh;
+      overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8);
+    }
+
+    dialog.lightbox::backdrop {
+      background: rgba(5, 6, 10, 0.82);
+      backdrop-filter: blur(8px);
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.7rem 0.95rem;
+      border-bottom: 1px solid var(--line);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .lightbox-close {
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      border-color: var(--cyan);
+    }
+
+    .lightbox-img {
+      display: block;
+      width: 100%;
+      max-height: calc(90vh - 52px);
+      object-fit: contain;
+      background: #090a0f;
+    }
+
     /* Footer */
     footer {
       padding-block: 2.1rem 2.8rem;
@@ -1030,6 +1139,10 @@
         grid-template-columns: 1fr;
       }
 
+      .shot-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
       .preset-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -1063,6 +1176,7 @@
       </a>
       <nav class="topnav" aria-label="Primary">
         <a class="hide-sm" href="#features" data-i18n="nav_features">Fitur</a>
+        <a class="hide-sm" href="#screenshots" data-i18n="nav_shots">Tampilan</a>
         <a class="hide-sm" href="#setup" data-i18n="nav_setup">Setup</a>
         <a href="https://github.com/khoirulaksara/CustomRPC" target="_blank" rel="noopener">
           <i data-lucide="github" class="icon-sm" aria-hidden="true"></i>
@@ -1271,6 +1385,59 @@
       </div>
     </section>
 
+    <section id="screenshots" class="section">
+      <div class="section-head">
+        <div class="section-kicker">
+          <i data-lucide="smartphone" class="icon-sm" aria-hidden="true"></i>
+          <span>IN-APP // SCREENSHOTS</span>
+        </div>
+        <h2 data-i18n="shots_title">Tampilan asli di Android</h2>
+        <p class="section-sub" data-i18n="shots_sub">Ketuk gambar mana saja untuk memperbesar tampilan layar v3.0.0.</p>
+      </div>
+
+      <div class="shot-grid">
+        <button type="button" class="shot-card" data-shot="screenshots/login.jpeg" data-shot-key="shot_1">
+          <div class="shot-frame">
+            <img src="screenshots/login.jpeg" alt="CustomRPC Login screen" loading="lazy">
+          </div>
+          <div class="shot-caption">
+            <span data-i18n="shot_1">Langkah 1 — Masuk</span>
+            <i data-lucide="maximize-2" class="icon-sm" style="width:14px;height:14px;color:var(--subtle);" aria-hidden="true"></i>
+          </div>
+        </button>
+
+        <button type="button" class="shot-card" data-shot="screenshots/dashboard-offline.jpeg" data-shot-key="shot_2">
+          <div class="shot-frame">
+            <img src="screenshots/dashboard-offline.jpeg" alt="CustomRPC Dashboard offline" loading="lazy">
+          </div>
+          <div class="shot-caption">
+            <span data-i18n="shot_2">Beranda — Standby</span>
+            <i data-lucide="maximize-2" class="icon-sm" style="width:14px;height:14px;color:var(--subtle);" aria-hidden="true"></i>
+          </div>
+        </button>
+
+        <button type="button" class="shot-card" data-shot="screenshots/dashboard-connected.jpeg" data-shot-key="shot_3">
+          <div class="shot-frame">
+            <img src="screenshots/dashboard-connected.jpeg" alt="CustomRPC Dashboard connected" loading="lazy">
+          </div>
+          <div class="shot-caption">
+            <span data-i18n="shot_3">Beranda — Terhubung</span>
+            <i data-lucide="maximize-2" class="icon-sm" style="width:14px;height:14px;color:var(--subtle);" aria-hidden="true"></i>
+          </div>
+        </button>
+
+        <button type="button" class="shot-card" data-shot="screenshots/settings.jpeg" data-shot-key="shot_4">
+          <div class="shot-frame">
+            <img src="screenshots/settings.jpeg" alt="CustomRPC Presence Settings" loading="lazy">
+          </div>
+          <div class="shot-caption">
+            <span data-i18n="shot_4">Pengaturan Presence</span>
+            <i data-lucide="maximize-2" class="icon-sm" style="width:14px;height:14px;color:var(--subtle);" aria-hidden="true"></i>
+          </div>
+        </button>
+      </div>
+    </section>
+
     <section id="setup" class="section">
       <div class="section-head">
         <div class="section-kicker">
@@ -1318,6 +1485,16 @@
     </section>
   </main>
 
+  <dialog class="lightbox" id="shot-lightbox">
+    <div class="lightbox-bar">
+      <span id="lightbox-title">Screenshot</span>
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">
+        <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
+      </button>
+    </div>
+    <img class="lightbox-img" id="lightbox-img" src="" alt="">
+  </dialog>
+
   <footer class="wrap">
     <span data-i18n="footer_by">Dibuat oleh Khoirul Aksara</span>
     <div class="foot-links">
@@ -1344,7 +1521,14 @@
     const i18n = {
       id: {
         nav_features: "Fitur",
+        nav_shots: "Tampilan",
         nav_setup: "Setup",
+        shots_title: "Tampilan asli di Android",
+        shots_sub: "Ketuk gambar mana saja untuk memperbesar tampilan layar v3.0.0.",
+        shot_1: "Langkah 1 — Masuk",
+        shot_2: "Beranda — Standby",
+        shot_3: "Beranda — Terhubung",
+        shot_4: "Pengaturan Presence",
         hero_pill: "Discord RPC Engine • Android",
         hero_h1_a: "Level up status",
         hero_h1_b: "Discord di HP kamu.",
@@ -1377,7 +1561,14 @@
       },
       en: {
         nav_features: "Features",
+        nav_shots: "Screenshots",
         nav_setup: "Setup",
+        shots_title: "Real screenshots on Android",
+        shots_sub: "Tap any screenshot to view CustomRPC v3.0.0 full size.",
+        shot_1: "Step 1 — Sign In",
+        shot_2: "Dashboard — Standby",
+        shot_3: "Dashboard — Connected",
+        shot_4: "Presence Settings",
         hero_pill: "Discord RPC Engine • Android",
         hero_h1_a: "Level up your",
         hero_h1_b: "Discord on Android.",
@@ -1580,6 +1771,29 @@
         g1.insertAdjacentHTML("beforeend", baseHtml);
       }
       g2.innerHTML = g1.innerHTML;
+    }
+
+    const lightbox = document.getElementById("shot-lightbox");
+    const lightboxImg = document.getElementById("lightbox-img");
+    const lightboxTitle = document.getElementById("lightbox-title");
+    const lightboxClose = document.getElementById("lightbox-close");
+
+    document.querySelectorAll(".shot-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        if (!lightbox || !lightboxImg) return;
+        const key = card.getAttribute("data-shot-key");
+        lightboxImg.src = card.getAttribute("data-shot") || "";
+        lightboxImg.alt = i18n[currentLang][key] || "Screenshot";
+        if (lightboxTitle) lightboxTitle.textContent = i18n[currentLang][key] || "Screenshot";
+        lightbox.showModal();
+      });
+    });
+
+    if (lightbox && lightboxClose) {
+      lightboxClose.addEventListener("click", () => lightbox.close());
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) lightbox.close();
+      });
     }
 
     window.addEventListener("DOMContentLoaded", () => {
