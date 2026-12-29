@@ -30,10 +30,10 @@ CustomRPC is a lightweight Android client for setting and maintaining a custom D
 ## Screenshots
 
 <p align="center">
-  <img src="image/Screenshot_20251218_070912.jpg" width="200" alt="Dashboard screenshot" />
-  <img src="image/Screenshot_20251218_070957.jpg" width="200" alt="Settings screenshot" />
-  <img src="image/Screenshot_20251218_071559.jpg" width="200" alt="Preview screenshot" />
-  <img src="image/Screenshot%202025-12-18%20071014.png" width="200" alt="Discord presence screenshot" />
+  <img src="image/login.jpeg" width="200" alt="Login step screenshot" />
+  <img src="image/dashboard-offline.jpeg" width="200" alt="Dashboard offline screenshot" />
+  <img src="image/dashboard-connected.jpeg" width="200" alt="Dashboard connected screenshot" />
+  <img src="image/settings.jpeg" width="200" alt="Presence settings screenshot" />
 </p>
 
 ## Installation
