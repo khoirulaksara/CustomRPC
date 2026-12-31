@@ -70,8 +70,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            info.versionName.orEmpty().ifBlank { "3.0.0" }
-        }.getOrDefault("3.0.0")
+            info.versionName.orEmpty().ifBlank { "3.1.0" }
+        }.getOrDefault("3.1.0")
     }
 
     Scaffold(

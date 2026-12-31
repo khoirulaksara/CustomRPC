@@ -70,45 +70,26 @@ class RpcService : Service(), GatewayStateListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        when (intent?.action) {
+        val action = intent?.action
+
+        // Handle START_STICKY restart after OS killed the process (intent is null)
+        if (action == null) {
+            val wasActive = sharedPref.getBoolean("serviceActive", false)
+            if (wasActive && gateway == null) {
+                startConnectionFromPrefs(sharedPref, null, null)
+            }
+            return if (wasActive) START_STICKY else START_NOT_STICKY
+        }
+
+        when (action) {
             ACTION_PROBE -> sendStatusBroadcast(lastStatus)
 
             ACTION_START -> {
-                isIntentionalStop = false
-                val token = intent.getStringExtra(EXTRA_TOKEN)
-                    ?: sharedPref.getString("token", "").orEmpty()
-                val appId = sharedPref.getString("appId", "").orEmpty()
-                val appName = intent.getStringExtra(EXTRA_APP_NAME)
-                    ?: sharedPref.getString("appName", null)?.ifBlank { getString(R.string.app_name) }
-                    ?: getString(R.string.app_name)
-
-                if (!RpcValidation.hasValidToken(token) || !RpcValidation.isValidDiscordAppId(appId)) {
-                    Log.e(TAG, "Cannot start: token or valid Application ID is missing")
-                    stopServiceCleanly()
-                    return START_NOT_STICKY
-                }
-
-                activeActivityName = appName
-                cancelPendingReconnect()
-                gateway?.close()
-
-                val statusStr = when (sharedPref.getInt("userStatus", 0)) {
-                    1 -> "idle"
-                    2 -> "dnd"
-                    3 -> "invisible"
-                    else -> "online"
-                }
-                gateway = DiscordGateway(token, statusStr, this).also { it.connect() }
-
-                updateNotification(
-                    title = getString(R.string.app_name),
-                    text = getString(R.string.conn_opening)
+                startConnectionFromPrefs(
+                    sharedPref = sharedPref,
+                    overrideToken = intent.getStringExtra(EXTRA_TOKEN),
+                    overrideAppName = intent.getStringExtra(EXTRA_APP_NAME)
                 )
-                resetReconnection()
-                startConnectionTimeout()
-
-                sharedPref.edit { putBoolean("serviceActive", true) }
-                refreshQuickSettingsTile()
             }
 
             ACTION_UPDATE_PRESENCE -> {
@@ -141,6 +122,53 @@ class RpcService : Service(), GatewayStateListener {
 
         val wasActive = sharedPref.getBoolean("serviceActive", false)
         return if (isIntentionalStop || !wasActive) START_NOT_STICKY else START_STICKY
+    }
+
+    private fun startConnectionFromPrefs(
+        sharedPref: android.content.SharedPreferences,
+        overrideToken: String?,
+        overrideAppName: String?
+    ) {
+        isIntentionalStop = false
+        val token = overrideToken ?: sharedPref.getString("token", "").orEmpty()
+        val appId = sharedPref.getString("appId", "").orEmpty()
+        val appName = overrideAppName
+            ?: sharedPref.getString("appName", null)?.ifBlank { getString(R.string.app_name) }
+            ?: getString(R.string.app_name)
+
+        if (!RpcValidation.hasValidToken(token) || !RpcValidation.isValidDiscordAppId(appId)) {
+            Log.e(TAG, "Cannot start: token or valid Application ID is missing")
+            stopServiceCleanly()
+            return
+        }
+
+        // If already connected or actively connecting, keep the live session intact.
+        if (gateway != null && (lastStatus.isConnected || lastStatus.isConnecting)) {
+            updateNotificationForStatus(lastStatus)
+            return
+        }
+
+        activeActivityName = appName
+        cancelPendingReconnect()
+        gateway?.close()
+
+        val statusStr = when (sharedPref.getInt("userStatus", 0)) {
+            1 -> "idle"
+            2 -> "dnd"
+            3 -> "invisible"
+            else -> "online"
+        }
+        gateway = DiscordGateway(token, statusStr, this).also { it.connect() }
+
+        updateNotification(
+            title = getString(R.string.app_name),
+            text = getString(R.string.conn_opening)
+        )
+        resetReconnection()
+        startConnectionTimeout()
+
+        sharedPref.edit { putBoolean("serviceActive", true) }
+        refreshQuickSettingsTile()
     }
 
     private fun stopServiceCleanly(finalStatus: ConnectionStatus = ConnectionStatus(ConnectionState.DISCONNECTED)) {
@@ -254,7 +282,10 @@ class RpcService : Service(), GatewayStateListener {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!isIntentionalStop) {
+        val sharedPref = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val shouldStayAlive = !isIntentionalStop && sharedPref.getBoolean("serviceActive", false)
+        if (shouldStayAlive) {
+            Log.i(TAG, "Task removed while connected; scheduling revival safeguard")
             val restartIntent = Intent(applicationContext, RestartReceiver::class.java)
             val pendingIntent = PendingIntent.getBroadcast(
                 applicationContext,
@@ -263,7 +294,12 @@ class RpcService : Service(), GatewayStateListener {
                 PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
             )
             val alarmManager = getSystemService(AlarmManager::class.java)
-            alarmManager?.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1000L, pendingIntent)
+            val triggerAt = System.currentTimeMillis() + 1_500L
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+            } else {
+                alarmManager?.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+            }
         }
         super.onTaskRemoved(rootIntent)
     }

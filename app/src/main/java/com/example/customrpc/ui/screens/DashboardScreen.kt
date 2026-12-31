@@ -89,6 +89,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.customrpc.BackgroundPermissionHelper
 import com.example.customrpc.ConnectionStatus
 import com.example.customrpc.R
 import com.example.customrpc.RpcService
@@ -129,18 +130,15 @@ fun DashboardScreen(
     onNavigateAppSetup: () -> Unit
 ) {
     val context = LocalContext.current
-    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
-
-    fun checkBatteryOptimized(): Boolean =
-        powerManager != null && !powerManager.isIgnoringBatteryOptimizations(context.packageName)
-
-    var isBatteryOptimized by remember { mutableStateOf(checkBatteryOptimized()) }
+    var isBatteryOptimized by remember {
+        mutableStateOf(!BackgroundPermissionHelper.isBatteryOptimizationIgnored(context))
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isBatteryOptimized = checkBatteryOptimized()
+                isBatteryOptimized = !BackgroundPermissionHelper.isBatteryOptimizationIgnored(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -318,12 +316,7 @@ fun DashboardScreen(
                 title = stringResource(R.string.desc_battery_opt),
                 subtitle = stringResource(R.string.desc_battery_opt_fix),
                 onClick = {
-                    runCatching {
-                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                            data = "package:${context.packageName}".toUri()
-                        }
-                        context.startActivity(intent)
-                    }.onFailure {
+                    if (!BackgroundPermissionHelper.requestIgnoreBatteryOptimizations(context)) {
                         Toast.makeText(
                             context,
                             context.getString(R.string.msg_disable_opt_manually),

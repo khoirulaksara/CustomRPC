@@ -2,6 +2,19 @@
 
 All notable changes to CustomRPC for Android are documented in this file.
 
+## [3.1.0] - 2026-12-31
+
+### Added
+- **Background & Permissions** section in Settings with live status indicators for Battery Optimization, Notifications, and one-tap OEM Autostart / Background App settings (Xiaomi/MIUI/HyperOS, Oppo/Realme, Vivo/iQOO, Huawei/Honor, OnePlus, Samsung, with App Info fallback).
+- `BackgroundPermissionHelper` utility for unified background access checks and settings shortcuts.
+
+### Changed
+- Upgraded `RpcService` foreground service type to `specialUse` with `android:stopWithTask="false"` so the connection stays alive in the background when Recent Apps are cleared and avoids the Android 15 `dataSync` 6-hour limit.
+- Updated `onTaskRemoved` revival safeguard to use `AlarmManager.setAndAllowWhileIdle` and added safe background-start handling in `RestartReceiver`.
+
+### Fixed
+- Fixed `RpcService.onStartCommand` not reconnecting when restarted by Android with a `null` intent (`START_STICKY`) after clearing Recent Apps.
+
 ## [3.0.0] - 2026-12-29
 
 ### Added

@@ -56,13 +56,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.customrpc.AppIdCheckResult
+import com.example.customrpc.BackgroundPermissionHelper
 import com.example.customrpc.ui.theme.DiscordGreen
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -138,6 +143,22 @@ fun SettingsScreen(
     }?.second ?: languageOptions.first().second
 
     var autoStartOnBoot by remember { mutableStateOf(sharedPref.getBoolean("autoStartOnBoot", true)) }
+    var isBatteryUnrestricted by remember { mutableStateOf(BackgroundPermissionHelper.isBatteryOptimizationIgnored(context)) }
+    var isNotifAllowed by remember { mutableStateOf(BackgroundPermissionHelper.isNotificationGranted(context)) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBatteryUnrestricted = BackgroundPermissionHelper.isBatteryOptimizationIgnored(context)
+                isNotifAllowed = BackgroundPermissionHelper.isNotificationGranted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val statusItems = listOf(
         stringResource(R.string.status_choice_online),
@@ -502,6 +523,42 @@ fun SettingsScreen(
                         onCheckedChange = { autoStartOnBoot = it }
                     )
                 }
+            }
+
+            SettingsSectionCard(title = stringResource(R.string.section_background_access)) {
+                PermissionRow(
+                    title = stringResource(R.string.perm_battery_title),
+                    subtitle = stringResource(
+                        if (isBatteryUnrestricted) R.string.perm_battery_ok else R.string.perm_battery_needed
+                    ),
+                    isGranted = isBatteryUnrestricted,
+                    actionLabel = stringResource(R.string.btn_allow),
+                    onAction = {
+                        if (!BackgroundPermissionHelper.requestIgnoreBatteryOptimizations(context)) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.msg_disable_opt_manually),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                )
+                PermissionRow(
+                    title = stringResource(R.string.perm_notif_title),
+                    subtitle = stringResource(
+                        if (isNotifAllowed) R.string.perm_notif_ok else R.string.perm_notif_needed
+                    ),
+                    isGranted = isNotifAllowed,
+                    actionLabel = stringResource(R.string.btn_allow),
+                    onAction = { BackgroundPermissionHelper.openNotificationSettings(context) }
+                )
+                PermissionRow(
+                    title = stringResource(R.string.perm_autostart_title),
+                    subtitle = stringResource(R.string.perm_autostart_desc),
+                    isGranted = false,
+                    actionLabel = stringResource(R.string.btn_open),
+                    onAction = { BackgroundPermissionHelper.openOemAutostartOrAppSettings(context) }
+                )
             }
 
             SettingsSectionCard(title = stringResource(R.string.section_discord_app)) {
@@ -1171,6 +1228,61 @@ fun SettingsScreen(
             },
             confirmButton = {}
         )
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    subtitle: String,
+    isGranted: Boolean,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(
+                text = title,
+                color = DiscordDarkText,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp
+            )
+            Text(
+                text = subtitle,
+                color = DiscordDarkTextMuted,
+                fontSize = 12.sp
+            )
+        }
+        if (isGranted) {
+            Surface(
+                color = DiscordGreen.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(999.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.status_ok),
+                    color = DiscordGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        } else {
+            TextButton(onClick = onAction) {
+                Text(
+                    text = actionLabel,
+                    color = DiscordDarkPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
     }
 }
 
