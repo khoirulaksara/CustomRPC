@@ -99,6 +99,18 @@
     <!-- Settings / Configuration -->
     <string name="title_configuration">Presence Settings</string>
     <string name="section_general">General</string>
+    <string name="section_background_access">Background &amp; Permissions</string>
+    <string name="perm_battery_title">Battery optimization</string>
+    <string name="perm_battery_ok">Unrestricted — stays alive in background</string>
+    <string name="perm_battery_needed">Turn off so RPC survives clearing Recent Apps</string>
+    <string name="perm_notif_title">Notifications</string>
+    <string name="perm_notif_ok">Allowed</string>
+    <string name="perm_notif_needed">Required to keep foreground service running</string>
+    <string name="perm_autostart_title">Background / Autostart</string>
+    <string name="perm_autostart_desc">Allow background launch on Xiaomi, Oppo, Vivo, or Samsung</string>
+    <string name="btn_allow">Allow</string>
+    <string name="btn_open">Open</string>
+    <string name="status_ok">Active</string>
     <string name="section_discord_app">Discord App</string>
     <string name="section_details_timing">Details &amp; Time</string>
     <string name="section_account">Account</string>

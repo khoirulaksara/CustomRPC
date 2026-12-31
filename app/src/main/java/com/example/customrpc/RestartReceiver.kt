@@ -20,17 +20,26 @@ class RestartReceiver : BroadcastReceiver() {
             return
         }
 
-        Log.i("RestartReceiver", "Restarting RpcService")
+        // Already alive in memory — no need to restart.
+        if (RpcService.isRunning && (RpcService.currentStatus.isConnected || RpcService.currentStatus.isConnecting)) {
+            return
+        }
+
+        Log.i("RestartReceiver", "Reviving RpcService in background")
         val serviceIntent = Intent(context, RpcService::class.java).apply {
             action = RpcService.ACTION_START
             putExtra(RpcService.EXTRA_TOKEN, token)
             putExtra(RpcService.EXTRA_APP_NAME, appName)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            context.startForegroundService(serviceIntent)
-        } else {
-            context.startService(serviceIntent)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        }.onFailure { e ->
+            Log.w("RestartReceiver", "Background restart blocked by OS: ${e.message}")
         }
     }
 }

@@ -99,6 +99,18 @@
     <!-- Pengaturan Presence -->
     <string name="title_configuration">Pengaturan Presence</string>
     <string name="section_general">Umum</string>
+    <string name="section_background_access">Latar Belakang &amp; Izin</string>
+    <string name="perm_battery_title">Optimasi baterai</string>
+    <string name="perm_battery_ok">Tanpa batasan — tetap aktif di latar belakang</string>
+    <string name="perm_battery_needed">Matikan agar RPC tetap jalan saat clear recent apps</string>
+    <string name="perm_notif_title">Notifikasi</string>
+    <string name="perm_notif_ok">Diizinkan</string>
+    <string name="perm_notif_needed">Dibutuhkan agar layanan latar belakang tidak dimatikan</string>
+    <string name="perm_autostart_title">Latar belakang / Autostart</string>
+    <string name="perm_autostart_desc">Izinkan jalan di latar belakang (Xiaomi, Oppo, Vivo, Samsung)</string>
+    <string name="btn_allow">Izinkan</string>
+    <string name="btn_open">Buka</string>
+    <string name="status_ok">Aktif</string>
     <string name="section_discord_app">Aplikasi Discord</string>
     <string name="section_details_timing">Detail &amp; Waktu</string>
     <string name="section_account">Akun</string>
